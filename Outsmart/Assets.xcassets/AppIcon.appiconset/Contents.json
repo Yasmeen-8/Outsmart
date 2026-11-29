@@ -1,7 +1,7 @@
 {
   "images" : [
     {
-      "filename" : "PHOTO-2026-10-23-14-39-24.jpg",
+      "filename" : "ICON_1024.png",
       "idiom" : "universal",
       "platform" : "ios",
       "size" : "1024x1024"
@@ -13,6 +13,7 @@
           "value" : "dark"
         }
       ],
+      "filename" : "ICON_1024 2.png",
       "idiom" : "universal",
       "platform" : "ios",
       "size" : "1024x1024"
@@ -24,6 +25,7 @@
           "value" : "tinted"
         }
       ],
+      "filename" : "ICON_1024 1.png",
       "idiom" : "universal",
       "platform" : "ios",
       "size" : "1024x1024"
@@ -44,6 +46,7 @@
       "size" : "32x32"
     },
     {
+      "filename" : "ICON_64.png",
       "idiom" : "mac",
       "scale" : "2x",
       "size" : "32x32"
@@ -54,26 +57,31 @@
       "size" : "128x128"
     },
     {
+      "filename" : "ICON_256 1.png",
       "idiom" : "mac",
       "scale" : "2x",
       "size" : "128x128"
     },
     {
+      "filename" : "ICON_256.png",
       "idiom" : "mac",
       "scale" : "1x",
       "size" : "256x256"
     },
     {
+      "filename" : "ICON_512.png",
       "idiom" : "mac",
       "scale" : "2x",
       "size" : "256x256"
     },
     {
+      "filename" : "ICON_512 1.png",
       "idiom" : "mac",
       "scale" : "1x",
       "size" : "512x512"
     },
     {
+      "filename" : "ICON_1024 3.png",
       "idiom" : "mac",
       "scale" : "2x",
       "size" : "512x512"
