@@ -9,7 +9,22 @@ import SwiftUI
 
 struct HomePage: View {
     var body: some View {
-        Text(/*@START_MENU_TOKEN@*/"Hello, World!"/*@END_MENU_TOKEN@*/)
+        var UserName = "name"
+        
+        
+        Image(systemName: "questionmark.circle")
+        Text("Welcome, " + UserName)
+        
+        Button(){
+            //Take to the page that the play now button should take to
+        } label: {
+            VStack{
+                Text("⚡")
+                    .font(.title)
+                Text("Play Now")
+                    .font(.headline)
+            }
+        }
     }
 }
 
