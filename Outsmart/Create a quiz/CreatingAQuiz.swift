@@ -232,6 +232,10 @@ struct CreatingAQuiz: View {
                                 .tint(AppColors.darkRed)
                         }
                     }
+                    
+                    .padding()
+                    .background(Color.gray.opacity(0.15))
+                    .clipShape(RoundedRectangle(cornerRadius: 15))
                 }
                 
             }
