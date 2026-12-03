@@ -56,10 +56,10 @@ struct CreatingAQuiz: View {
             
             }
             .padding(.horizontal, 25)
-            .padding(.vertical, -50)
+            .padding(.vertical, -67)
          
             
-            //  This Horizontial stack is for creating the drop down menus for selecting category and difficulty
+            //  This horizontal stack is for creating the drop down menus for selecting category and difficulty
             
             HStack(alignment: .top, spacing: 29){
                 
@@ -131,9 +131,81 @@ struct CreatingAQuiz: View {
                     .foregroundStyle(Color.black)
                 }
             }
-            } .padding(65)
-                
+            } .padding(47)
             
+            /////////////////////////////////////////////////
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            /////////////////////////////////////////////////
+            
+            
+            //  This horizontal stack is for creating the bar which contains all actions the user can intract with to create a quiz or
+            
+            HStack(spacing: 15){
+                
+                //MCQ button
+                Button(action: {
+                    print("Add MCQ")
+                }){
+                    HStack(spacing:10){
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 24))
+                        
+                        Text("Add MCQ")
+                            .font(.system(size: 17))
+                    }
+                    
+                    .foregroundStyle(Color.black)
+                }
+                
+                // Input button
+                Button(action: {
+                    print("Add Input")
+                }) {
+                    HStack(spacing: 10){
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size:24))
+                        
+                        Text("Add Input")
+                            .font(.system(size: 17))
+                    }
+                    .foregroundStyle(Color.black)
+                }
+                
+                // MAQ button
+                Button(action: {
+                    print("Add MAQ")
+                }){
+                    HStack(spacing: 10){
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 24))
+                        
+                        Text("Add MAQ")
+                            .font(.system(size: 17))
+                    }
+                    .foregroundStyle(Color.black)
+                }
+            }
+            
+            .padding(.horizontal, 15)
+            .padding(.vertical, 12)
+            .background(Color.gray.opacity(0.25))
+            .clipShape(Capsule())
             
         }
         .ignoresSafeArea(edges: .top)
