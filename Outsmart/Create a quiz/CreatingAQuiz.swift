@@ -2,7 +2,7 @@
 //  CreatingAQuiz.swift
 //  Outsmart
 //
-//  Created by BP-36-201-16 on 01/12/2026.
+//  Created by Zaherah Kadhem BP-36-201-16 on 01/12/2026.
 //
 
 import SwiftUI
@@ -16,6 +16,7 @@ struct CreatingAQuiz: View {
     @State private var selectedDifficulty = ""
     @State private var timerEnabled = true
     @State private var timerValue = 5
+    @State private var  questions: [QuizQuestion] = []
     
     var body: some View {
         VStack{
@@ -134,9 +135,106 @@ struct CreatingAQuiz: View {
                 }
             }
             } .padding(47)
+            //  End of stack
             
             /////////////////////////////////////////////////
             
+            //  This horizontal stack is for creating the bar which contains all actions the user can intract with to create a quiz or
+                      
+                      HStack(spacing: 15){
+                          
+                          //MCQ button
+                          Button(action: {
+                              questions.append(QuizQuestion(type: .mcq))
+                          }){
+                              HStack(spacing:10){
+                                  Image(systemName: "plus.circle.fill")
+                                      .font(.system(size: 24))
+                                  
+                                  Text("Add MCQ")
+                                      .font(.system(size: 17))
+                              }
+                              
+                              .foregroundStyle(Color.black)
+                          }
+                          
+                          // Input button
+                          Button(action: {
+                              questions.append(QuizQuestion(type: .input))
+                          }) {
+                              HStack(spacing: 10){
+                                  Image(systemName: "plus.circle.fill")
+                                      .font(.system(size:24))
+                                  
+                                  Text("Add Input")
+                                      .font(.system(size: 17))
+                              }
+                              .foregroundStyle(Color.black)
+                          }
+                          
+                          // MAQ button
+                          Button(action: {
+                              questions.append(QuizQuestion(type: .maq))
+                          }){
+                              HStack(spacing: 10){
+                                  Image(systemName: "plus.circle.fill")
+                                      .font(.system(size: 24))
+                                  
+                                  Text("Add MAQ")
+                                      .font(.system(size: 17))
+                              }
+                              .foregroundStyle(Color.black)
+                          }
+                      }
+                      
+                      .padding(.horizontal, 15)
+                      .padding(.vertical, 12)
+                      .background(Color.gray.opacity(0.25))
+                      .clipShape(Capsule())
+            
+            
+            ForEach(Array(questions.enumerated()), id: \.offset){ index, type in
+                
+                VStack(alignment: .leading, spacing: 12){
+                    
+                    //  Question number
+                    
+                    HStack{
+                        Text("Question \(index + 1):")
+                            .font(.headline)
+                        
+                        TextField("Question", text: .constant(""))
+                            .padding()
+                            .background(Color.white)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5)
+                                    .stroke(Color.gray, lineWidth: 1)
+                            )
+                        
+                        if type == .mcq {
+                            
+                            Text("Answers:")
+                            
+                            Text("Answers options with radio buttons")
+                            
+                        } else if type == .maq{
+                            
+                            Text("Answers:")
+                            
+                            Text("Answers options with checkboxes")
+                        } else if type == .input {
+                            
+                            Text("Correct answer:")
+                            
+                            TextField("Answer", text: .constant(""))
+                            
+                            Toggle("Open Answer", isOn: .constant(false))
+                                .tint(AppColors.darkRed)
+                        }
+                    }
+                }
+                
+            }
             
             //  This vertical stack is for creating the timer functionality
             
@@ -213,6 +311,10 @@ struct CreatingAQuiz: View {
             
             .padding(.horizontal, 20)
             
+            //  End of stack
+            
+            // Questions Area
+            
             
             
             
@@ -227,58 +329,7 @@ struct CreatingAQuiz: View {
             /////////////////////////////////////////////////
             
             
-            //  This horizontal stack is for creating the bar which contains all actions the user can intract with to create a quiz or
-            
-            HStack(spacing: 15){
-                
-                //MCQ button
-                Button(action: {
-                    print("Add MCQ")
-                }){
-                    HStack(spacing:10){
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 24))
-                        
-                        Text("Add MCQ")
-                            .font(.system(size: 17))
-                    }
-                    
-                    .foregroundStyle(Color.black)
-                }
-                
-                // Input button
-                Button(action: {
-                    print("Add Input")
-                }) {
-                    HStack(spacing: 10){
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size:24))
-                        
-                        Text("Add Input")
-                            .font(.system(size: 17))
-                    }
-                    .foregroundStyle(Color.black)
-                }
-                
-                // MAQ button
-                Button(action: {
-                    print("Add MAQ")
-                }){
-                    HStack(spacing: 10){
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 24))
-                        
-                        Text("Add MAQ")
-                            .font(.system(size: 17))
-                    }
-                    .foregroundStyle(Color.black)
-                }
-            }
-            
-            .padding(.horizontal, 15)
-            .padding(.vertical, 12)
-            .background(Color.gray.opacity(0.25))
-            .clipShape(Capsule())
+          
             
         }
         .ignoresSafeArea(edges: .top)
