@@ -14,6 +14,8 @@ struct CreatingAQuiz: View {
     @State private var quiztitle = "";
     @State private var selectedCategory = ""
     @State private var selectedDifficulty = ""
+    @State private var timerEnabled = true
+    @State private var timerValue = 10
     
     var body: some View {
         VStack{
@@ -136,7 +138,21 @@ struct CreatingAQuiz: View {
             /////////////////////////////////////////////////
             
             
+            //  This vertical stack is for creating the timer functionality and the add and send for request buttons
             
+            VStack(spacing: 15){
+                
+                // Setting timer
+                HStack{
+                    Text("Set Timer")
+                        .font(.title3)
+                    
+                    Spacer()
+                    
+                //  For the numbers and arrows
+                  
+                }
+            }
             
             
             
