@@ -399,7 +399,10 @@ struct CreatingAQuiz: View {
             
         }
         .ignoresSafeArea(edges: .top)
-    }
+        .background(AppColors.lightBeige)
+    } 
+    
+    
 }
 
 #Preview {
