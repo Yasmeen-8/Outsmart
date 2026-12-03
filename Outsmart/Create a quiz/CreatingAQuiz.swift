@@ -15,7 +15,7 @@ struct CreatingAQuiz: View {
     @State private var selectedCategory = ""
     @State private var selectedDifficulty = ""
     @State private var timerEnabled = true
-    @State private var timerValue = 10
+    @State private var timerValue = 5
     
     var body: some View {
         VStack{
@@ -138,7 +138,7 @@ struct CreatingAQuiz: View {
             /////////////////////////////////////////////////
             
             
-            //  This vertical stack is for creating the timer functionality and the add and send for request buttons
+            //  This vertical stack is for creating the timer functionality
             
             VStack(spacing: 15){
                 
@@ -149,12 +149,69 @@ struct CreatingAQuiz: View {
                     
                     Spacer()
                     
-                //  For the numbers and arrows
+                // Number and arrow disappear when timer is disabled
+                    if timerEnabled {
+                        HStack(spacing: 5){
+                            Text("\(timerValue) ")
+
+                                .font(.system(size: 30))
+                                .bold()
+                            
+                            Stepper("", value: $timerValue, in: 1...60)
+                                .labelsHidden()
+                                .fixedSize()
+    
+                        }
+                    }
+                    
+                    // Toggle staying visible
+                    Toggle("", isOn: $timerEnabled)
+                        .labelsHidden()
+                        .fixedSize()
+                        .tint(AppColors.darkRed)
+                    
                   
                 }
+                
+                .padding(.vertical, 10)
+                
+                Divider()
+                    .overlay(Color.black)
+                
+                // This horizontal stack is for creating the saving and Sending approval buttons
+                
+                HStack(spacing: 15){
+                    Button(action: {
+                        // Will add functionality later
+                    }) {
+                        Text("Save")
+                            .font(.title3)
+                            .foregroundStyle(Color.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 18)
+                            .background(AppColors.darkRed)
+                            .clipShape(Capsule())
+                    }
+                    
+                    Button(action: {
+                        //  Will add functionality later
+                    }) {
+                        Text("Send for Approval")
+                            .font(.title3)
+                            .foregroundStyle(Color.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 18)
+                            .background(AppColors.darkRed)
+                            .clipShape(Capsule())
+                    }
+                }
+                
+                Divider()
+                    .overlay(Color.black)
+                
             }
             
-            
+            .padding(.horizontal, 20)
             
             
             
