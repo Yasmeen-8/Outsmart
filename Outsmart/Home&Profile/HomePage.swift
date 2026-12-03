@@ -8,16 +8,41 @@
 import SwiftUI
 
 struct HomePage: View {
+    
+    private let columns = [
+            GridItem(.flexible(), spacing: 16),
+            GridItem(.flexible(), spacing: 16)
+        ]
+    
+    var UserName = "name"
+    
     var body: some View {
-        var UserName = "name"
         
-        
-        Image(systemName: "questionmark.circle")
-        Text("Welcome, " + UserName)
-        
-        HStack{
+        ZStack{
+            
+            AppColors.lightBeige
+                .ignoresSafeArea()
+            
+            
             VStack{
-                //PLAY NOW
+                Image(systemName: "questionmark.circle")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 40, height: 40)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, 30)
+                    .padding(.bottom, -20)
+                
+                Text("Welcome, " + UserName)
+                    .font(.title)
+                    .fontWeight(.bold)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 30)
+            }.padding(.top, 20)
+                .frame(maxHeight: .infinity, alignment: .top)
+            
+            
+            LazyVGrid(columns: columns, spacing: 16){
                 Button(){
                     //Take to the page that the play now button should take to
                 } label: {
@@ -28,7 +53,20 @@ struct HomePage: View {
                             .font(.headline)
                     }
                 }
-                .buttonStyle(PlayButtonStyle())
+                .buttonStyle(PlayButtonStyle(backgroundColor: AppColors.lightBlue))
+                
+                // PLAY SOLO
+                Button(){
+                    //Take to the page that the play solo button should take to
+                } label: {
+                    VStack{
+                        Text("🎮")
+                            .font(.title)
+                        Text("Play Solo")
+                            .font(.headline)
+                    }
+                }
+                .buttonStyle(PlayButtonStyle(backgroundColor: AppColors.lightRed))
                 
                 // PLAY A PRIVATE GAME
                 Button(){
@@ -41,36 +79,7 @@ struct HomePage: View {
                             .font(.headline)
                     }
                 }
-                .buttonStyle(PlayButtonStyle())
-                
-                //TOURNAMENTS
-                Button(){
-                    //Take to the page that the play now button should take to
-                } label: {
-                    VStack{
-                        Text("🏅")
-                            .font(.title)
-                        Text("Tournaments")
-                            .font(.headline)
-                    }
-                }
-                .buttonStyle(PlayButtonStyle())
-                
-            }//End of Vstack for the first column of buttons
-            
-            VStack{
-                // PLAY SOLO
-                Button(){
-                    //Take to the page that the play solo button should take to
-                } label: {
-                    VStack{
-                        Text("🎮")
-                            .font(.title)
-                        Text("Play Solo")
-                            .font(.headline)
-                    }
-                }
-                .buttonStyle(PlayButtonStyle(backgroundColor: .purple))
+                .buttonStyle(PlayButtonStyle(backgroundColor: AppColors.lightRed))
                 
                 // PLAY A RANDOM GAME
                 Button(){
@@ -83,7 +92,24 @@ struct HomePage: View {
                             .font(.headline)
                     }
                 }
-                .buttonStyle(PlayButtonStyle())
+                .buttonStyle(PlayButtonStyle(backgroundColor: AppColors.lightBlue))
+                
+                
+                //TOURNAMENTS
+                Button(){
+                    //Take to the page that the play now button should take to
+                } label: {
+                    VStack{
+                        Text("🏅")
+                            .font(.title)
+                        Text("Tournaments")
+                            .font(.headline)
+                    }
+                }
+                .buttonStyle(PlayButtonStyle(backgroundColor: AppColors.lightBlue))
+                
+                
+                
                 
                 // CREATE A QUIZ
                 Button(){
@@ -96,28 +122,28 @@ struct HomePage: View {
                             .font(.headline)
                     }
                 }
-                .buttonStyle(PlayButtonStyle())
-            }
-            }//End of Vstack for the 2nd column of buttons
-        }// H stack for the buttons
-        
-        
-        
-        
-    
-}
+                .buttonStyle(PlayButtonStyle(backgroundColor: AppColors.lightRed))
+            }.padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }// END OF Z STACK
+            
+    }// END OF BODY  VIEW
+}// END OF VIEW
 
 struct PlayButtonStyle: ButtonStyle {
     var backgroundColor: Color = .blue
     var borderColor: Color = .white
-    var textSize = 30
+    var textSize: CGFloat = 10
+    
+    @ScaledMetric(relativeTo: .body) private var innerPadding: CGFloat = 12
     
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: CGFloat(textSize)))
-            .foregroundStyle(.white)
-            .padding(.vertical, 16)
-            .padding(.horizontal, 24)
+            .font(.system(size: textSize, weight: .semibold))
+            .foregroundStyle(.black)
+            .multilineTextAlignment(.center)
+            .padding(8)
+            .frame(maxWidth: .infinity, minHeight: 110, maxHeight: .infinity)
             .background(backgroundColor)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(

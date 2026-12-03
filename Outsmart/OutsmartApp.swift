@@ -15,10 +15,16 @@ class AppDelegate: NSObject, UIApplicationDelegate {
 @main
 struct OutsmartApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
+    @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding: Bool = false // saves within the app if the user have seen the on boarding process
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            if hasSeenOnboarding{
+                HomeScreenView()
+            }else{
+                OnBoardingView()
+            }
+            
         }
     }
 }
