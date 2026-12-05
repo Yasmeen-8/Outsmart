@@ -35,22 +35,9 @@
 		5A8F2C7530AC8B9800030C95 /* Outsmart.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Outsmart.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
-/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		531BBB1330BED95F0013816D /* Exceptions for "Outsmart" folder in "Outsmart" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Icon.jpg,
-			);
-			target = 5A8F2C7430AC8B9800030C95 /* Outsmart */;
-		};
-/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
-
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		5A8F2C7730AC8B9800030C95 /* Outsmart */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				531BBB1330BED95F0013816D /* Exceptions for "Outsmart" folder in "Outsmart" target */,
-			);
 			path = Outsmart;
 			sourceTree = "<group>";
 		};
