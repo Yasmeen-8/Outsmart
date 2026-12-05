@@ -15,16 +15,23 @@ class AppDelegate: NSObject, UIApplicationDelegate {
 @main
 struct OutsmartApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
+    @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
     @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding: Bool = false // saves within the app if the user have seen the on boarding process
+    
+    // Temporary development flag to show login screen at launch.
+    // Set this to false to skip login and go directly to onboarding/home in production.
+    @AppStorage("showLoginAtLaunch") private var showLoginAtLaunch: Bool = true
 
     var body: some Scene {
         WindowGroup {
-            if hasSeenOnboarding{
+            if !hasSeenWelcome {
+                AppLaunchView()
+            } else if hasSeenOnboarding {
                 HomeScreenView()
-            }else{
+            } else {
                 OnBoardingView()
             }
-            
         }
     }
 }
+
