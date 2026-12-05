@@ -56,13 +56,14 @@ struct LoginView: View {
                             showValidation: showValidation
                         )
                         //forgot password
-                        NavigationLink{
-                            ForgotPasswordView()
+                        Button {
+                            // No action for now
                         } label: {
                             Text("Forgot Password?")
                                 .font(.system(size: 16))
                                 .foregroundStyle(AppColors.darkRed)
                         }
+                        .disabled(true)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.top, 5)
                         .fontWeight(.bold)
