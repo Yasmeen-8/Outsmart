@@ -57,7 +57,7 @@ struct LoginView: View {
                         )
                         //forgot password
                         NavigationLink{
-                            ForgotPasswordView()
+                            //ForgotPasswordView()
                         } label: {
                             Text("Forgot Password?")
                                 .font(.system(size: 16))
