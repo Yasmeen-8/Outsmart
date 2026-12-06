@@ -9,7 +9,9 @@ struct HomeScreenView: View {
                 systemImage:"house")
                 }
             achivements()
-                .tabItem(){Label("Achivements", systemImage: "trophy")}
+                .tabItem(){
+                    Label("Achivements", systemImage: "trophy")
+                }
             Friends()
                 .tabItem(){
                     Label("Friends", systemImage: "person.3.fill")
