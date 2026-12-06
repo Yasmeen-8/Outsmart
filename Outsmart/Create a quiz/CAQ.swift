@@ -2,7 +2,7 @@
 //  CAQ.swift
 //  Outsmart
 //
-//  Created by Zaherah Kadhem BP-36-224-09 on 03/12/2026.
+//  Created by Zaherah Kadhem on BP-36-224-09 on 03/12/2026.
 //
 
 import Foundation
