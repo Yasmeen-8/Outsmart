@@ -10,6 +10,8 @@ import SwiftUI
 struct SignupView: View {
     @Environment(\.dismiss) private var dismiss
     
+    @State private var auth = AuthViewModel()
+    
     @State private var selectedImage = ""
     @State private var firstName = ""
     @State private var lastName = ""
@@ -19,13 +21,13 @@ struct SignupView: View {
     @State private var password = ""
     @State private var confirmPassword = ""
     @State private var showValidation = false
-
+    
     private let profileImages = [
         "avatar_01",
         "avatar_02",
         "avatar_03"
     ]
-
+    
     var body: some View {
 
         ZStack {
@@ -33,7 +35,7 @@ struct SignupView: View {
                 .ignoresSafeArea()
 
             ScrollView {
-
+                
                 VStack(alignment: .leading, spacing: 20) {
 
                     Text("Create an account")
@@ -69,6 +71,12 @@ struct SignupView: View {
                     }
                     .buttonStyle(.plain)
                     .frame(maxWidth: .infinity)
+                    
+                    if showValidation && selectedImage.isEmpty {
+                        Text("Please select a profile picture.")
+                            .font(.system(size: 15))
+                            .foregroundStyle(.red)
+                    }
                     
                     VStack(spacing: 16) {
 
@@ -140,8 +148,38 @@ struct SignupView: View {
                     }
                     PrimaryButton(title: "SIGN UP") {
                         showValidation = true
+
+                        if validateInputs() {
+                            Task {
+                                await auth.signUp(
+                                    firstName: firstName,
+                                    lastName: lastName,
+                                    username: username,
+                                    email: email,
+                                    password: password,
+                                    profileImage: selectedImage,
+                                    bio: bio
+                                )
+                            }
+                        }
                     }
+                    .disabled(auth.isLoading)
                     .frame(maxWidth: .infinity)
+                    
+                    //loading
+                    if auth.isLoading {
+                        ProgressView()
+                            .tint(AppColors.darkRed)
+                            .frame(maxWidth: .infinity)
+                    }
+                    
+                    //display firebase errors
+                    if !auth.errorMessage.isEmpty {
+                        Text(auth.errorMessage)
+                            .font(.system(size: 15))
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity)
+                    }
                 }
                 .frame(maxWidth: 400)
                 .padding(.horizontal, 20)
@@ -182,6 +220,26 @@ struct SignupView: View {
     
     private func passwordsMatch() -> Bool {
         return password == confirmPassword
+    }
+    
+    private func validateInputs() -> Bool {
+        
+        if firstName.isEmpty ||
+            lastName.isEmpty ||
+            username.isEmpty ||
+            email.isEmpty ||
+            password.isEmpty ||
+            confirmPassword.isEmpty ||
+            bio.isEmpty ||
+            selectedImage.isEmpty ||
+            !isValidEmail() ||
+            !isValidPassword() ||
+            !passwordsMatch() {
+            
+            return false
+        }
+        
+        return true
     }
 }
 

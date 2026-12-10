@@ -1,7 +1,7 @@
 import SwiftUI
 
-struct ForgotPasswordView: View {
-    @State private var email: String = ""
+struct VerifyResetCodeView: View {
+    @State private var code: String = ""
     @State private var showingAlert = false
     @State private var alertMessage = ""
     
@@ -11,45 +11,45 @@ struct ForgotPasswordView: View {
             VStack(spacing: 36) {
                 // Title
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Find your account")
+                    Text("Verify your email")
                         .font(.largeTitle.bold())
                         .foregroundStyle(AppColors.darkRed)
-                    Text("Enter account Mail")
+                    Text("We sent a 6-digit verification code to your email. Enter it below to continue.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                    Button(action: {
+                        alertMessage = "A new reset code has been sent to your email."
+                        showingAlert = true
+                    }) {
+                        Text("Didn't receive a code? Resend Code.")
+                            .font(.caption)
+                            .foregroundStyle(AppColors.darkRed)
+                    }
+                    .padding(.top, 4)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 
-                // Email Field
-                TextField("Email", text: $email)
+                // Code Field
+                TextField("Enter code", text: $code)
+                    .keyboardType(.numberPad)
                     .padding(18)
                     .background(.white)
                     .cornerRadius(12)
-                    .overlay(
-                        HStack {
-                            Spacer()
-                            Image(systemName: "envelope")
-                                .foregroundColor(AppColors.darkRed)
-                                .padding(.trailing, 12)
-                        }
-                    )
                     .padding(.horizontal, 8)
                     .autocapitalization(.none)
-                    .keyboardType(.emailAddress)
                 
-                // Send reset code button
+                // Verify code button
                 Button(action: {
-                    // Placeholder action
-                    if email.isEmpty {
-                        alertMessage = "Please enter your email."
+                    if code.isEmpty {
+                        alertMessage = "Please enter the code."
                         showingAlert = true
                     } else {
-                        // Your password reset code logic here
-                        alertMessage = "If the email exists, a reset code has been sent."
+                        // Your verify code logic here
+                        alertMessage = "Code verified!"
                         showingAlert = true
                     }
                 }) {
-                    Text("Send reset code")
+                    Text("Verify Code")
                         .fontWeight(.bold)
                         .frame(maxWidth: .infinity)
                         .padding()
@@ -73,5 +73,5 @@ struct ForgotPasswordView: View {
 }
 
 #Preview {
-    ForgotPasswordView()
+    VerifyResetCodeView()
 }
