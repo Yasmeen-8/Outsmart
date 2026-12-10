@@ -14,7 +14,7 @@ struct HomePage: View {
             GridItem(.flexible(), spacing: 16)
         ]
     
-    var UserName = "name"
+    let UserName: String
     
     var body: some View {
         
@@ -129,7 +129,6 @@ struct HomePage: View {
             
     }// END OF BODY  VIEW
 }// END OF VIEW
-
 struct PlayButtonStyle: ButtonStyle {
     var backgroundColor: Color = .blue
     var borderColor: Color = .white
@@ -159,5 +158,5 @@ struct PlayButtonStyle: ButtonStyle {
 
 
 #Preview {
-    HomePage()
+    HomePage(UserName: "Test")
 }

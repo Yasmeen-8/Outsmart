@@ -1,9 +1,12 @@
 import SwiftUI
 
 struct HomeScreenView: View {
+    
+    let username: String
+    
     var body: some View {
         TabView{
-            HomePage()
+            HomePage(UserName: username)
                 .tabItem(){
                     Label("Home",
                 systemImage:"house")
@@ -115,5 +118,5 @@ struct GetStartedView: View{
 
 
 #Preview {
-    HomeScreenView()
+    HomeScreenView(username: "Test Player")
 }

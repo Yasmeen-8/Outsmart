@@ -13,19 +13,46 @@ import Observation
 class AuthViewModel {
     
     private let authService = AuthService()
-    private let playerService = PlayerService()
+    private let userService = UserService()
     
     var userID: String? = nil
+    var player: Player? = nil
+    var admin: Admin? = nil
     var errorMessage = ""
     var isLoading = false
     var isRegistrationSuccessful = false
     
+    //SIGNIN
     func signIn(email: String, password: String) async {
         isLoading = true
         errorMessage = ""
 
         do {
-            userID = try await authService.signIn(email: email, password: password)
+            let uid = try await authService.signIn(
+                email: email,
+                password: password
+            )
+
+            if try await userService.adminExists(userID: uid) {
+
+                admin = try await userService.getAdmin(userID: uid)
+                print("Admin login successful")
+
+            } else if try await userService.playerExists(userID: uid) {
+
+                player = try await userService.getPlayer(userID: uid)
+                print("Player login successful")
+
+            } else {
+
+                try authService.signOut()
+                errorMessage = "Account profile not found."
+                isLoading = false
+                return
+            }
+
+            userID = uid
+
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -64,13 +91,13 @@ class AuthViewModel {
                 bio: bio
             )
             do {
-                try await playerService.createPlayer(player: player)
+                try await userService.createPlayer(player: player)
 
                 userID = uid
             } catch {
                 errorMessage = error.localizedDescription
                 
-                let exists = try await playerService.playerExists(userID: uid)
+                let exists = try await userService.playerExists(userID: uid)
                 
                 if exists == false {
                     try await authService.deleteAccount(userID: uid)

@@ -10,7 +10,8 @@ import SwiftUI
 struct SignupView: View {
     @Environment(\.dismiss) private var dismiss
     
-    @State private var auth = AuthViewModel()
+    @Environment(AuthViewModel.self) private var auth
+    @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
     
     @State private var selectedImage = ""
     @State private var firstName = ""
@@ -190,7 +191,11 @@ struct SignupView: View {
                         .foregroundStyle(AppColors.darkRed)
 
                     Button {
-                        dismiss()
+                        if hasSeenWelcome {
+                            dismiss()
+                        } else {
+                            hasSeenWelcome = true
+                        }
                     } label: {
                         Text("Log In")
                             .fontWeight(.bold)
@@ -202,10 +207,17 @@ struct SignupView: View {
                 .padding(.bottom, 20)
             }
         }
+        .navigationBarBackButtonHidden(true)
+        .onChange(of: auth.isRegistrationSuccessful) { _, success in
+            if success {
+                hasSeenWelcome = true
+                auth.isRegistrationSuccessful = false
+                dismiss()
+            }
+        }
     }
-    
-    private func isValidEmail() -> Bool {
 
+    private func isValidEmail() -> Bool {
         let emailPattern = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
 
         return email.range(
@@ -243,6 +255,8 @@ struct SignupView: View {
     }
 }
 
-#Preview {
-    SignupView()
+
+    #Preview {
+        SignupView()
+            .environment(AuthViewModel())
 }
