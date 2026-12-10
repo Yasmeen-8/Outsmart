@@ -12,10 +12,11 @@ struct User: Identifiable, Codable {
     // Account information
     let id: String
     var username: String
+    var firstName : String
+    var lastName : String
     var email: String
     var profileImage: String
     var bio: String
-    var role: String = "player"
 
     // Player progression
     var level: Int = 1
@@ -23,7 +24,7 @@ struct User: Identifiable, Codable {
     var xp: Int = 0
 
     var friends: [String] = []
-    var achievementIDs: [String] = []
+    var achievements: [String] = []
     var unlockedProfileImages: [String] = []
     
     var isBanned: Bool = false
