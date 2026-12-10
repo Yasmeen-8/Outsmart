@@ -17,6 +17,7 @@ struct OutsmartApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
     @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding: Bool = false // saves within the app if the user have seen the on boarding process
+    @State private var auth = AuthViewModel()
     
     // Temporary development flag to show login screen at launch.
     // Set this to false to skip login and go directly to onboarding/home in production.
@@ -25,13 +26,29 @@ struct OutsmartApp: App {
     var body: some Scene {
         WindowGroup {
             if !hasSeenWelcome {
+
                 AppLaunchView()
-            } else if hasSeenOnboarding {
-                HomeScreenView()
+
+            } else if let admin = auth.admin {
+
+                Text("Welcome, \(admin.username)")
+
+            } else if let player = auth.player {
+
+                // Restore when onboarding is completed
+                // if hasSeenOnboarding {
+                    HomeScreenView(username: player.username)
+                // } else {
+                //     OnBoardingView()
+                // }
+
             } else {
-                OnBoardingView()
+
+                LoginView()
+
             }
         }
+        .environment(auth)
     }
 }
 

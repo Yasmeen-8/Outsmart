@@ -14,96 +14,104 @@ struct LoginView: View {
     @State private var username = ""
     @State private var password = ""
     @State private var showValidation = false
-    @State private var auth = AuthViewModel()
+    @State private var isLoggedIn = false
+    @Environment(AuthViewModel.self) private var auth
     
     var body: some View {
-        NavigationStack{
-            ZStack {
-                AppColors.lightBeige
-                    .ignoresSafeArea()
-                VStack{
-                    //App logo
-                    Image("Logo")
-                        .resizable()
-                        .scaledToFit()
-                        .cornerRadius(25)
-                        .frame(
-                            width: sizeClass == .regular ? 260 : 200,
-                            height: sizeClass == .regular ? 260 : 200
-                        )
-//                        .padding(.bottom)
-                    
-                    Text("outsmart")
-                        .font(.system(size: 30))
-                        .fontWeight(.bold)
-                        .foregroundStyle(AppColors.darkRed)
-                        .padding(.bottom)
-                    
-                    //Input fields
-                    VStack(spacing: 16) {
-                        CustomTextField(
-                            title: "Username",
-                            placeholder: "Enter your username",
-                            text: $username,
-                            showValidation: showValidation
-                        )
+        if isLoggedIn, let player = auth.player {
+            HomeScreenView(username: player.username)
+
+        } else if isLoggedIn, auth.admin != nil {
+            AdminDashboardView()
+
+        } else {
+            NavigationStack {
+                ZStack {
+                    AppColors.lightBeige
+                        .ignoresSafeArea()
+                    VStack{
+                        //App logo
+                        Image("Logo")
+                            .resizable()
+                            .scaledToFit()
+                            .cornerRadius(25)
+                            .frame(
+                                width: sizeClass == .regular ? 260 : 200,
+                                height: sizeClass == .regular ? 260 : 200
+                            )
                         
-                        CustomTextField(
-                            title: "Password",
-                            placeholder: "Enter your password",
-                            text: $password,
-                            isSecure: true,
-                            showValidation: showValidation
-                        )
-                        //forgot password
-                        NavigationLink {
-                            ForgotPasswordView()
-                        } label: {
-                            Text("Forgot Password?")
-                                .font(.system(size: 16))
-                                .foregroundStyle(AppColors.darkRed)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.top, 5)
-                        .fontWeight(.bold)
+                        Text("outsmart")
+                            .font(.system(size: 30))
+                            .fontWeight(.bold)
+                            .foregroundStyle(AppColors.darkRed)
+                            .padding(.bottom)
                         
-                        // Login button
-                        PrimaryButton(title: "LOG IN") {
-                            if validateInputs() {
-                                Task {
-                                    await auth.signIn(
-                                        email: username,
-                                        password: password
-                                    )
-                                    
-                                    if let userID = auth.userID {
-                                        print("Login successful: \(userID)")
-                                    } else {
-                                        print(auth.errorMessage)
+                        //Input fields
+                        VStack(spacing: 16) {
+                            CustomTextField(
+                                title: "Username",
+                                placeholder: "Enter your username",
+                                text: $username,
+                                showValidation: showValidation
+                            )
+                            
+                            CustomTextField(
+                                title: "Password",
+                                placeholder: "Enter your password",
+                                text: $password,
+                                isSecure: true,
+                                showValidation: showValidation
+                            )
+                            //forgot password
+                            NavigationLink {
+                                ForgotPasswordView()
+                            } label: {
+                                Text("Forgot Password?")
+                                    .font(.system(size: 16))
+                                    .foregroundStyle(AppColors.darkRed)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.top, 5)
+                            .fontWeight(.bold)
+                            
+                            // Login button
+                            PrimaryButton(title: "LOG IN") {
+                                if validateInputs() {
+                                    Task {
+                                        await auth.signIn(
+                                            email: username,
+                                            password: password
+                                        )
+                                        
+                                        if auth.userID != nil && auth.errorMessage.isEmpty {
+                                            isLoggedIn = true
+                                        } else {
+                                            print(auth.errorMessage)
+                                        }
                                     }
                                 }
                             }
-                        }
-                        .disabled(auth.isLoading)
-                        // Sign up link
-                        HStack(spacing: 4) {
-                            
-                            Text("Don't have an account?")
-                                .foregroundStyle(AppColors.darkRed)
-                            
-                            NavigationLink{
-                                SignupView()
-                            } label: {
-                                Text("Sign Up")
-                                    .fontWeight(.bold)
+                            .disabled(auth.isLoading)
+                            // Sign up link
+                            HStack(spacing: 4) {
+                                
+                                Text("Don't have an account?")
                                     .foregroundStyle(AppColors.darkRed)
+                                
+                                NavigationLink{
+                                    SignupView()
+                                } label: {
+                                    Text("Sign Up")
+                                        .fontWeight(.bold)
+                                        .foregroundStyle(AppColors.darkRed)
+                                }
                             }
+                            .font(.system(size: 13))
+                            .padding(.top, 10)
                         }
-                        .font(.system(size: 13))
-                        .padding(.top, 10)
+                        .frame(maxWidth: 400)
+                        .padding(.horizontal, 20)
                     }
-                    .frame(maxWidth: 400)
-                    .padding(.horizontal, 20)
                 }
             }
         }
@@ -115,6 +123,7 @@ struct LoginView: View {
     }
 }
 
-#Preview {
-    LoginView()
+    #Preview {
+        LoginView()
+            .environment(AuthViewModel())
 }
