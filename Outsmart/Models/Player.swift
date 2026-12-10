@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct User: Identifiable, Codable {
+struct Player: Identifiable, Codable {
 
     // Account information
     let id: String

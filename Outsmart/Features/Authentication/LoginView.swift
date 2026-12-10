@@ -56,14 +56,13 @@ struct LoginView: View {
                             showValidation: showValidation
                         )
                         //forgot password
-                        Button {
-                            // No action for now
+                        NavigationLink {
+                            ForgotPasswordView()
                         } label: {
                             Text("Forgot Password?")
                                 .font(.system(size: 16))
                                 .foregroundStyle(AppColors.darkRed)
                         }
-                        .disabled(true)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.top, 5)
                         .fontWeight(.bold)
@@ -71,10 +70,21 @@ struct LoginView: View {
                         // Login button
                         PrimaryButton(title: "LOG IN") {
                             if validateInputs() {
-                                print("Valid")
+                                Task {
+                                    await auth.signIn(
+                                        email: username,
+                                        password: password
+                                    )
+                                    
+                                    if let userID = auth.userID {
+                                        print("Login successful: \(userID)")
+                                    } else {
+                                        print(auth.errorMessage)
+                                    }
+                                }
                             }
-                                
-                        }.disabled(auth.isLoading)
+                        }
+                        .disabled(auth.isLoading)
                         // Sign up link
                         HStack(spacing: 4) {
                             

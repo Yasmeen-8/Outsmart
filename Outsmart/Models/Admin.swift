@@ -6,3 +6,9 @@
 //
 
 import Foundation
+
+struct Admin: Identifiable, Codable {
+    let id: String
+    var username: String
+    var email: String
+}
