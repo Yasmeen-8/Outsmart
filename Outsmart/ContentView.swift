@@ -24,7 +24,7 @@ struct HomeScreenView: View {
                     Label("Notifications",
                     systemImage: "bell.fill")
                 }
-            Profile()
+            ProfileView()
                 .tabItem(){
                     Label("Profile", systemImage: "person.crop.circle.fill")
                 }

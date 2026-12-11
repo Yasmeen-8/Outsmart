@@ -23,11 +23,7 @@ struct SignupView: View {
     @State private var confirmPassword = ""
     @State private var showValidation = false
     
-    private let profileImages = [
-        "avatar_01",
-        "avatar_02",
-        "avatar_03"
-    ]
+    private let profileImages = ProfilePictures.starter
     
     var body: some View {
 
@@ -147,7 +143,7 @@ struct SignupView: View {
                                 : ""
                         )
                     }
-                    PrimaryButton(title: "SIGN UP") {
+                    CustomButton(title: "SIGN UP") {
                         showValidation = true
 
                         if validateInputs() {

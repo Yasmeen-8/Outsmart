@@ -75,7 +75,7 @@ struct LoginView: View {
                             .fontWeight(.bold)
                             
                             // Login button
-                            PrimaryButton(title: "LOG IN") {
+                            CustomButton(title: "LOG IN") {
                                 if validateInputs() {
                                     Task {
                                         await auth.signIn(

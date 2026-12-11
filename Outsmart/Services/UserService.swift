@@ -41,6 +41,18 @@ class UserService {
         return document.exists
     }
     
+    //Edit user
+    func updatePlayer(userID: String, firstName: String, lastName: String, username: String, bio: String, profileImage: String) async throws {
+
+        try await db.collection("players").document(userID).updateData([
+            "firstName": firstName,
+            "lastName": lastName,
+            "username": username,
+            "bio": bio,
+            "profileImage": profileImage
+        ])
+    }
+    
     
     //Admin
     // Retrieves an admin's information using their UID
@@ -62,6 +74,4 @@ class UserService {
 
         return document.exists
     }
-    
-    
 }
