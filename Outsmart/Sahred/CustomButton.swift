@@ -7,21 +7,22 @@
 
 import SwiftUI
 
-struct PrimaryButton: View {
+struct CustomButton: View { 
 
     let title: String
     var color: Color = AppColors.darkRed
     var textColor: Color = AppColors.lightBeige
     let action: () -> Void
+    var width: CGFloat?
 
     var body: some View {
 
         Button(action: action) {
             Text(title)
-                .font(.system(size: 14))
                 .foregroundStyle(textColor)
-                .padding(.horizontal, 30)
-                .padding(.vertical, 14)
+                .padding(.horizontal, width == nil ? 30 : 10)
+                .padding(.vertical, 12)
+                .frame(width: width)
                 .background(color)
                 .clipShape(Capsule())
         }
@@ -29,7 +30,7 @@ struct PrimaryButton: View {
 }
 
 #Preview {
-    PrimaryButton(title: "LOG IN") {
+    CustomButton(title: "LOG IN") {
         print("clicked")
     }
 }

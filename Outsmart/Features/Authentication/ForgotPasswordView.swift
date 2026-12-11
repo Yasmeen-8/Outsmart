@@ -29,7 +29,7 @@ struct ForgotPasswordView: View {
                             ? "Please enter a valid email address."
                             : ""
                 )
-                PrimaryButton(title: "Send Reset Code") {
+                CustomButton(title: "Send Reset Code") {
                     showValidation = true
                 }
                 .padding(.top,10)
