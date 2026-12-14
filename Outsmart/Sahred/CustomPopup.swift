@@ -26,12 +26,12 @@ struct CustomPopup: View {
             
             if let icon = icon {
                 Image(systemName: icon)
-                    .font(.system(size: 45))
+                    .font(.system(size: 27))
                     .foregroundStyle(iconColor)
             }
             
             Text(title)
-                .font(.system(size: 22))
+                .font(.system(size: 20))
                 .fontWeight(.bold)
                 .foregroundStyle(.black)
             

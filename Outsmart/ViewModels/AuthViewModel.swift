@@ -7,6 +7,7 @@
 
 import Foundation
 import Observation
+import FirebaseAuth
 
 @MainActor
 @Observable
@@ -21,6 +22,8 @@ class AuthViewModel {
     var errorMessage = ""
     var isLoading = false
     var isRegistrationSuccessful = false
+    var isCheckingSession = true
+    var hasSessionRestoreFailed = false
     
     //SIGNIN
     func signIn(email: String, password: String) async {
@@ -39,10 +42,17 @@ class AuthViewModel {
                 print("Admin login successful")
 
             } else if try await userService.playerExists(userID: uid) {
-
                 player = try await userService.getPlayer(userID: uid)
-                print("Player login successful")
 
+                await syncEmail()
+
+                guard player?.id == uid else {
+                    errorMessage = "Your session has expired. Please log in again."
+                    isLoading = false
+                    return
+                }
+
+                print("Player login successful")
             } else {
 
                 try authService.signOut()
@@ -54,20 +64,12 @@ class AuthViewModel {
             userID = uid
 
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = getAuthErrorMessage(error)
         }
         isLoading = false
     }
     
-    func signUp(
-        firstName: String,
-        lastName: String,
-        username: String,
-        email: String,
-        password: String,
-        profileImage: String,
-        bio: String
-    ) async {
+    func signUp( firstName: String, lastName: String, username: String, email: String, password: String, profileImage: String, bio: String) async {
         
         isLoading = true
         errorMessage = ""
@@ -120,4 +122,213 @@ class AuthViewModel {
         isLoading = false
         
     }
+    
+    //Sign out
+    func signOut() {
+        errorMessage = ""
+
+        do {
+            try authService.signOut()
+
+            userID = nil
+            player = nil
+            admin = nil
+
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+    
+    // Restore the existing authentication session
+    func restoreSession() async {
+        isCheckingSession = true
+        hasSessionRestoreFailed = false
+        errorMessage = ""
+
+        defer {
+            isCheckingSession = false
+        }
+
+        guard let uid = await authService.getCurrentUserID() else {
+            return
+        }
+
+        do {
+            try await authService.validateSession()
+
+            if try await userService.adminExists(userID: uid) {
+                admin = try await userService.getAdmin(userID: uid)
+                userID = uid
+
+            } else if try await userService.playerExists(userID: uid) {
+                player = try await userService.getPlayer(userID: uid)
+                await syncEmail()
+
+                guard player?.id == uid else {
+                    return
+                }
+
+                userID = uid
+
+            } else {
+                try authService.signOut()
+                errorMessage = "Account not found."
+            }
+
+        } catch {
+            let nsError = error as NSError
+            let errorCode = AuthErrorCode(rawValue: nsError.code)
+
+            if nsError.domain == AuthErrorDomain &&
+                (errorCode == .userNotFound ||
+                 errorCode == .userDisabled ||
+                 errorCode == .userTokenExpired ||
+                 errorCode == .invalidUserToken) {
+
+                signOut()
+
+                if errorMessage.isEmpty {
+                    errorMessage = "Your session has expired. Please log in again."
+                }
+
+            } else {
+                userID = nil
+                player = nil
+                admin = nil
+                hasSessionRestoreFailed = true
+                errorMessage = getAuthErrorMessage(error)
+            }
+        }
+    }
+    
+    func changePassword(currentPassword: String, newPassword: String) async {
+        isLoading = true
+        errorMessage = ""
+
+        do {
+            try await authService.changePassword(currentPassword: currentPassword, newPassword: newPassword)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+
+        isLoading = false
+    }
+    
+    func resetPassword(email: String) async {
+        isLoading = true
+        errorMessage = ""
+
+        do {
+            try await authService.resetPassword(email: email)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+
+        isLoading = false
+    }
+    
+    func changeEmail(currentPassword: String, newEmail: String) async {
+        isLoading = true
+        errorMessage = ""
+
+        do {
+            try await authService.changeEmail(currentPassword: currentPassword, newEmail: newEmail.lowercased())
+        } catch {
+            errorMessage = getAuthErrorMessage(error)
+        }
+
+        isLoading = false
+    }
+    
+    func verifyPassword(currentPassword: String) async -> Bool {
+        isLoading = true
+        errorMessage = ""
+
+        do {
+            try await authService.verifyPassword(currentPassword: currentPassword)
+            isLoading = false
+            return true
+        } catch {
+            let errorCode = AuthErrorCode(rawValue: (error as NSError).code)
+
+            if errorCode == .wrongPassword || errorCode == .invalidCredential {
+                errorMessage = "Incorrect password."
+            } else {
+                errorMessage = getAuthErrorMessage(error)
+            }
+
+            isLoading = false
+            return false
+        }
+    }
+    
+    func syncEmail() async {
+        guard let player = player else {
+            return
+        }
+
+        do {
+            let currentEmail = try await authService.getCurrentEmail()
+
+            if currentEmail != player.email {
+                try await userService.updateEmail(userID: player.id, newEmail: currentEmail)
+
+                if self.player?.id == player.id {
+                    self.player?.email = currentEmail
+                }
+            }
+        } catch {
+            guard self.player?.id == player.id else {
+                return
+            }
+
+            let nsError = error as NSError
+
+            if nsError.domain == AuthErrorDomain {
+                let errorCode = AuthErrorCode(rawValue: nsError.code)
+
+                if errorCode == .userTokenExpired || errorCode == .invalidUserToken || errorCode == .userDisabled || errorCode == .userNotFound {
+                    signOut()
+                    return
+                }
+            }
+
+            print("Email synchronization failed: \(error.localizedDescription)")
+        }
+    }
+    
+    private func getAuthErrorMessage(_ error: Error) -> String {
+
+        let errorCode = AuthErrorCode(rawValue: (error as NSError).code)
+
+        switch errorCode {
+
+        case .wrongPassword, .userNotFound, .invalidCredential:
+            return "Incorrect email or password."
+
+        case .invalidEmail:
+            return "Please enter a valid email address."
+
+        case .networkError:
+            return "Please check your internet connection."
+
+        case .tooManyRequests:
+            return "Too many attempts. Please try again later."
+            
+        case .emailAlreadyInUse:
+            return "This email address is already in use."
+
+        case .requiresRecentLogin:
+            return "Please log in again and try again."
+
+        case .userMismatch:
+            return "Unable to verify your account."
+
+        default:
+            return "Something went wrong. Please try again."
+            
+        }
+    }
+    
+    
 }

@@ -115,64 +115,29 @@ struct ProfileView: View {
                             .background(.white.opacity(0.5))
                             .cornerRadius(15)
                         }
-
+                        
                         VStack(spacing: 5) {
-                            
-                            // My Quizzes
+
                             NavigationLink {
                                 MyQuizzesView()
                             } label: {
-                                HStack {
-                                    Text("My Quizzes")
-                                        .font(.system(size: 21))
-                                        .fontWeight(.medium)
-                                    
-                                    Spacer()
-
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 19))
-                                }
-                                .foregroundStyle(.black)
-                                .padding(.vertical, 12)
+                                CustomRow(title: "My Quizzes", icon: "list.bullet.clipboard")
                             }
+
                             Divider()
 
-                            // History
                             NavigationLink {
                                 HistoryView()
                             } label: {
-                                HStack {
-                                    Text("History")
-                                        .font(.system(size: 21))
-                                        .fontWeight(.medium)
-
-                                    Spacer()
-
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 19))
-                                }
-                                .foregroundStyle(.black)
-                                .padding(.vertical, 12)
+                                CustomRow(title: "History",icon: "clock.arrow.circlepath")
                             }
-                            Divider()
 
-                            // Statistics
+                            Divider()
 
                             NavigationLink {
                                 StatisticsView()
                             } label: {
-                                HStack {
-                                    Text("Statistics")
-                                        .font(.system(size: 21))
-                                        .fontWeight(.medium)
-
-                                    Spacer()
-
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 19))
-                                }
-                                .foregroundStyle(.black)
-                                .padding(.vertical, 12)
+                                CustomRow(title: "Statistics",icon: "chart.bar")
                             }
                         }
                     }

@@ -74,4 +74,16 @@ class UserService {
 
         return document.exists
     }
+    
+    // Update player email
+    func updateEmail(userID: String, newEmail: String) async throws {
+        try await Firestore.firestore().collection("players").document(userID).updateData([
+            "email": newEmail
+        ])
+    }
+    
+    // Delete player document
+    func deletePlayer(userID: String) async throws {
+        try await Firestore.firestore().collection("players").document(userID).delete()
+    }
 }
