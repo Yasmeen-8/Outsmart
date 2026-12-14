@@ -52,218 +52,227 @@ struct AIChatBot: View { //   Start of stack
                     }
                 }  //   End of stack
                 
-            } //   End of stack
-            
-            .padding(.horizontal, 25)
-            .padding(.top, 45)
-            .padding(.bottom, 20)
-            
-            //    Chat Area
-            
-            ScrollView {
+                //   End of stack
                 
-                VStack(alignment: .leading, spacing: 15){
+                .padding(.horizontal, 25)
+                .padding(.top, 45)
+                .padding(.bottom, 20)
+                
+                //    Chat Area
+                
+                ScrollView {
                     
-                    if messages.isEmpty {
+                    VStack(alignment: .leading, spacing: 15){
                         
-                        Text("Hello! I'm your outsmart AI assistnat.")
-                            .font(.system(size: 17))
-                            .foregroundStyle(.gray)
-                            .padding(.top, 20)
-                        
-                        Text("I can help you create quizzes or individual questions. Hust tell me what topic  you want!")
-                            .font(.system(size: 15))
-                            .foregroundStyle(.gray)
-                    }
-                    
-                    ForEach(messages){ message in
-                        
-                        HStack{
-                            if message.isUser{
-                                Spacer()
-                            }
+                        if messages.isEmpty {
                             
-                            Text(message.text)
-                                .font(.system(size: 16))
-                                .foregroundStyle(.black)
-                                .padding(14)
-                                .background(
-                                    message.isUser
-                                    ? Color.white
-                                    : Color.white.opacity(0.65)
-                                )
+                            Text("Hello! I'm your outsmart AI assistnat.")
+                                .font(.system(size: 17))
+                                .foregroundStyle(.gray)
+                                .padding(.top, 20)
                             
-                            if !message.isUser{
-                                Spacer()
-                            }
-                        }
-                    }
-                    
-                    if isLoading{
-                        
-                        HStack(spacing: 10){
-                            
-                            ProgressView()
-                            
-                            Text("Generating")
+                            Text("I can help you create quizzes or individual questions. Hust tell me what topic  you want!")
                                 .font(.system(size: 15))
                                 .foregroundStyle(.gray)
                         }
                         
-                        .padding(.vertical, 10)
-                    }
-                    
-                    //   Generated questions{
-                    
-                    if showGeneratedQuestions{
-                        
-                        VStack(alignment: .leading, spacing: 15){
+                        ForEach(messages){ message in
                             
-                            Text("Generating Questions")
-                                .font(.system(size: 20, weight: .bold))
-                            
-                            ForEach(
-                                generatedQuestions.indices,
-                                id : \.self
-                            ){ index in
+                            HStack{
+                                if message.isUser{
+                                    Spacer()
+                                }
                                 
-                              questionPreview(
+                                Text(message.text)
+                                    .font(.system(size: 16))
+                                    .foregroundStyle(.black)
+                                    .padding(14)
+                                    .background(
+                                        message.isUser
+                                        ? Color.white
+                                        : Color.white.opacity(0.65)
+                                    )
                                 
-                                generatedQuestions[index],
-                                number: index + 1
-                              )
+                                    .clipShape(RoundedRectangle(cornerRadius: 15)
+                                    )
                                 
+                                if !message.isUser{
+                                    Spacer()
+                                }
                             }
-                            
-                            Button{
-                                
-                                onAddedQuestions(generatedQuestions)
-                                dismiss()
-                            } label: {
-                                
-                                Text("Add to my quiz")
-                                    .font(.system(size: 17, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .frame(maxWidth: .infinity)
-                                    .padding()
-                                    .background(AppColors.darkRed)
-                                    .clipShape(Capsule())
-                            }
-                            
-                            .padding(.top, 10)
                         }
                         
-                        .padding(15)
-                        .background(Color.white.opacity(0.7))
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        if isLoading{
+                            
+                            HStack(spacing: 10){
+                                
+                                ProgressView()
+                                
+                                Text("Generating")
+                                    .font(.system(size: 15))
+                                    .foregroundStyle(.gray)
+                            }
+                            
+                            .padding(.vertical, 10)
+                        }
+                        
+                        //   Generated questions{
+                        
+                        if showGeneratedQuestions{
+                            
+                            VStack(alignment: .leading, spacing: 15){
+                                
+                                Text("Generating Questions")
+                                    .font(.system(size: 20, weight: .bold))
+                                
+                                ForEach(
+                                    generatedQuestions.indices,
+                                    id : \.self
+                                ){ index in
+                                    
+                                    questionPreview(
+                                        
+                                        generatedQuestions[index],
+                                        number: index + 1
+                                    )
+                                    
+                                }
+                                
+                                Button{
+                                    
+                                    onAddedQuestions(generatedQuestions)
+                                    dismiss()
+                                } label: {
+                                    
+                                    Text("Add to my quiz")
+                                        .font(.system(size: 17, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .frame(maxWidth: .infinity)
+                                        .padding()
+                                        .background(AppColors.darkRed)
+                                        .clipShape(Capsule())
+                                }
+                                
+                                .padding(.top, 10)
+                            }
+                            
+                            .padding(15)
+                            .background(Color.white.opacity(0.7))
+                            .clipShape(RoundedRectangle(cornerRadius: 20))
+                        }
                     }
+                    
+                    .padding(.horizontal, 20)
+                    .padding(.top, 15)
                 }
                 
-                .padding(.horizontal, 20)
+                Spacer(minLength: 10)
+                
+                //   Error message
+                
+                if !errorMessage.isEmpty{
+                    
+                    Text(errorMessage)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.red)
+                        .padding(.horizontal, 25)
+                        .padding(.bottom, 8)
+                }
+                
+                //   Action buttons
+                
+                HStack(spacing: 10){
+                    
+                    Button{
+                        generateQuiz()
+                    } label: {
+                        
+                        Text("Make me a quiz")
+                            .font(.system(size: 16))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 16)
+                            .background(AppColors.darkRed)
+                            .clipShape(Capsule())
+                    }
+                    
+                    .disabled(isLoading)
+                    
+                    Button{
+                        generateQuestion()
+                    }label: {
+                        
+                        Text("Make me a question")
+                            .font(.system(size: 16))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 16)
+                            .background(AppColors.darkRed)
+                            .clipShape(Capsule())
+                    }
+                    
+                    .disabled(isLoading)
+                }
+                
+                .padding(.horizontal, 25)
+                
+                //   Text input
+                HStack{ //   Start of stack
+                    
+                    TextField(
+                        "Ask ChatBot",
+                        text: $prompt,
+                        axis: .vertical
+                    )
+                    
+                    .font(.system(size: 18))
+                    .lineLimit(1...3)
+                    .disabled(isLoading)
+                    
+                    Button{
+                        generateQuestion()
+                    } label: {
+                        Image(systemName: "paperplane.fill")
+                            .foregroundStyle(AppColors.darkRed)
+                            .font(.system(size: 20))
+                    }
+                    
+                    .disabled(isLoading || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                } //   End of stack
+                
+                .padding(18)
+                .frame(minHeight: 75)
+                .background(Color.white)
+                .overlay{
+                    
+                    RoundedRectangle(cornerRadius: 15)
+                        .stroke(
+                            Color.gray.opacity(0.4),
+                            lineWidth: 1
+                        )
+                }
+                
+                .padding(.horizontal, 25)
                 .padding(.top, 15)
-            }
-            
-            Spacer(minLength: 10)
-            
-            //   Error message
-            
-            if !errorMessage.isEmpty{
+                .padding(.bottom, 30)
                 
-                Text(errorMessage)
-                    .font(.system(size: 13))
-                    .foregroundStyle(.red)
-                    .padding(.horizontal, 25)
-                    .padding(.bottom, 8)
-            }
-            
-            //   Action buttons
-            
-            HStack(spacing: 10){
                 
-                Button{
-                    generateQuiz()
-                } label: {
-                    
-                    Text("Make me a quiz")
-                        .font(.system(size: 16))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .background(AppColors.darkRed)
-                        .clipShape(Capsule())
-                }
-                
-                .disabled(isLoading)
-                
-                Button{
-                    generateQuestion()
-                }label: {
-                    
-                    Text("Make me a question")
-                        .font(.system(size: 16))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .background(AppColors.darkRed)
-                        .clipShape(Capsule())
-                }
-                
-                .disabled(isLoading)
-            }
-            
-            .padding(.horizontal, 25)
-            
-            //   Text input
-            HStack{ //   Start of stack
-                
-                TextField(
-                    "Ask ChatBot",
-                    text: $prompt,
-                    axis: .vertical
-                )
-                
-                .font(.system(size: 18))
-                .lineLimit(1...3)
-                .disabled(isLoading)
-                
-                Button{
-                    generateQuestion()
-                } label: {
-                    Image(systemName: "paperplane.fill")
-                        .foregroundStyle(AppColors.darkRed)
-                        .font(.system(size: 20))
-                }
-                
-                .disabled(isLoading || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             } //   End of stack
             
-            .padding(18)
-            .frame(minHeight: 75)
-            .background(Color.white)
-            .overlay{
-                
-                RoundedRectangle(cornerRadius: 15)
-                    .stroke(
-                        Color.gray.opacity(0.4),
-                        lineWidth: 1
-                    )
-            }
-            
-            .padding(.horizontal, 25)
-            .padding(.top, 15)
-            .padding(.bottom, 30)
-            
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(AppColors.lightBeige)
+            .clipShape(RoundedRectangle(cornerRadius: 90))
+            .padding(.horizontal, 20)
+            .padding(.vertical)
             
         } //   End of stack
-        
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(12)
         .background(AppColors.lightBeige)
-        .clipShape(RoundedRectangle(cornerRadius: 90))
-        .padding(.horizontal, 20)
-        .padding(.vertical)
+        .ignoresSafeArea(edges: .bottom)
         
     } //   End of stack
     
+
     
     
     //   Question preview
@@ -459,19 +468,21 @@ struct AIChatBot: View { //   Start of stack
         
         isLoading = false
     } //   End of stack
-    
-    
-    //   Chat message model
-      
-      struct AIChatMessage: Identifiable { //   Start of stack
-          
-          var id = UUID()
-          var text: String
-          var isUser: Bool
-          
-      } //   End of stack
+        
 } //   End of stack
 
+ //   Chat message model
+   
+   struct AIChatMessage: Identifiable { //   Start of stack
+       
+       var id = UUID()
+       var text: String
+       var isUser: Bool
+       
+   } //   End of stack
 #Preview { //   Start of stack
-    AIChatBot()
+    AIChatBot{
+        question in
+        print("Generated \(question.count) questions")
+    }
 } //   End of stack
