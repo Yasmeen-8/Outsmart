@@ -17,7 +17,11 @@ struct OutsmartApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
     @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding: Bool = false // saves within the app if the user have seen the on boarding process
+    
+    @Environment(\.scenePhase) private var scenePhase
+    
     @State private var auth = AuthViewModel()
+    @State private var hasCheckedSession = false
     
     // Temporary development flag to show login screen at launch.
     // Set this to false to skip login and go directly to onboarding/home in production.
@@ -26,33 +30,61 @@ struct OutsmartApp: App {
     
     var body: some Scene {
         WindowGroup {
-            
-  
-           
-            if !hasSeenWelcome {
+            Group {
+                if auth.isCheckingSession {
+                    CustomLoadingView(isFullScreen: true)
 
-                AppLaunchView()
+                } else if auth.hasSessionRestoreFailed {
+                    ZStack {
+                        AppColors.lightBeige
+                            .ignoresSafeArea()
 
-            } else if let admin = auth.admin {
+                        CustomPopup(
+                            title: "Unable to Restore Session",
+                            message: auth.errorMessage,
+                            icon: "exclamationmark.triangle.fill",
+                            primaryButtonText: "Retry",
+                            primaryAction: {
+                                Task {
+                                    await auth.restoreSession()
+                                }
+                            }
+                        )
+                    }
 
-                Text("Welcome, \(admin.username)")
+                } else if !hasSeenWelcome {
+                    AppLaunchView()
 
-            } else if let player = auth.player {
+                } else if auth.userID != nil, auth.admin != nil {
+                    AdminDashboardView()
+                    
+                } else if auth.userID != nil, let player = auth.player {
+                    // Restore when onboarding is completed
+                    // if hasSeenOnboarding {
+                        HomeScreenView(username: player.username)
+                    // } else {
+                    //     OnBoardingView()
+                    // }
 
-                // Restore when onboarding is completed
-                // if hasSeenOnboarding {
-                    HomeScreenView(username: player.username)
-                // } else {
-                //     OnBoardingView()
-                // }
-
-            } else {
-
-                LoginView()
-
+                } else {
+                    LoginView()
+                }
+            }
+            .task {
+                if !hasCheckedSession {
+                    hasCheckedSession = true
+                    await auth.restoreSession()
+                }
             }
         }
         .environment(auth)
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active && auth.player != nil && !auth.isCheckingSession {
+                Task {
+                    await auth.syncEmail()
+                }
+            }
+        }
     }
 }
 
