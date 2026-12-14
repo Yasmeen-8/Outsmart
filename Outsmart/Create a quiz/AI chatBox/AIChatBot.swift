@@ -33,22 +33,24 @@ struct AIChatBot: View { //   Start of stack
             VStack(spacing: 0){ //   Start of stack
                 
                 //   Header
-                Text("AI ChatBot")
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(.black)
-                
-                HStack{ //   Start of stack
+                ZStack{
+                    Text("AI ChatBot")
+                        .font(.system(size: 28, weight: .bold))
+                        .foregroundStyle(.black)
                     
-                    Button{
-                        dismiss()
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 30))
-                            .foregroundStyle(.black)
+                    HStack{ //   Start of stack
+                        
+                        Button{
+                            dismiss()
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 30))
+                                .foregroundStyle(.black)
+                        }
+                        
+                        Spacer()
                     }
-                    
-                    Spacer()
-                } //   End of stack
+                }  //   End of stack
                 
             } //   End of stack
             
@@ -194,17 +196,74 @@ struct AIChatBot: View { //   Start of stack
                 .disabled(isLoading)
                 
                 Button{
-                    generatedQuestions()
+                    generateQuestion()
                 }label: {
                     
-                    Text("")
+                    Text("Make me a question")
+                        .font(.system(size: 16))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .background(AppColors.darkRed)
+                        .clipShape(Capsule())
                 }
+                
+                .disabled(isLoading)
             }
+            
+            .padding(.horizontal, 25)
+            
+            //   Text input
+            HStack{ //   Start of stack
+                
+                TextField(
+                    "Ask ChatBot",
+                    text: $prompt,
+                    axis: .vertical
+                )
+                
+                .font(.system(size: 18))
+                .lineLimit(1...3)
+                .disabled(isLoading)
+                
+                Button{
+                    generateQuestion()
+                } label: {
+                    Image(systemName: "paperplane.fill")
+                        .foregroundStyle(AppColors.darkRed)
+                        .font(.system(size: 20))
+                }
+                
+                .disabled(isLoading || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            } //   End of stack
+            
+            .padding(18)
+            .frame(minHeight: 75)
+            .background(Color.white)
+            .overlay{
+                
+                RoundedRectangle(cornerRadius: 15)
+                    .stroke(
+                        Color.gray.opacity(0.4),
+                        lineWidth: 1
+                    )
+            }
+            
+            .padding(.horizontal, 25)
+            .padding(.top, 15)
+            .padding(.bottom, 30)
             
             
         } //   End of stack
         
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(AppColors.lightBeige)
+        .clipShape(RoundedRectangle(cornerRadius: 90))
+        .padding(.horizontal, 20)
+        .padding(.vertical)
+        
     } //   End of stack
+    
     
     
     //   Question preview
@@ -231,7 +290,7 @@ struct AIChatBot: View { //   Start of stack
                     id: \.self
                 ){ index in
                     
-                    HStack{
+                    VStack{
                         
                         Text(question.answers[index])
                             .font(.system(size: 14))
@@ -266,17 +325,6 @@ struct AIChatBot: View { //   Start of stack
         .clipShape(RoundedRectangle(cornerRadius: 15))
     } //   End of stack
     
-    
-    
-    //   Chat message model
-    
-    struct AIChatMessage: Identifiable { //   Start of stack
-        
-        var id = UUID()
-        var text: String
-        var isUser: Bool
-        
-    } //   End of stack
     
     //   Generate quiz
     
@@ -413,7 +461,15 @@ struct AIChatBot: View { //   Start of stack
     } //   End of stack
     
     
-    
+    //   Chat message model
+      
+      struct AIChatMessage: Identifiable { //   Start of stack
+          
+          var id = UUID()
+          var text: String
+          var isUser: Bool
+          
+      } //   End of stack
 } //   End of stack
 
 #Preview { //   Start of stack
