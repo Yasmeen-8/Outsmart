@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import FirebaseCore
+import FirebaseAppCheck
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
@@ -23,9 +24,11 @@ struct OutsmartApp: App {
     @AppStorage("showLoginAtLaunch") private var showLoginAtLaunch: Bool = true
     
     
-    
     var body: some Scene {
         WindowGroup {
+            
+  
+           
             if !hasSeenWelcome {
 
                 AppLaunchView()
