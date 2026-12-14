@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 import FirebaseCore
-
+import FirebaseAppCheck
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
@@ -26,7 +26,8 @@ struct OutsmartApp: App {
     // Temporary development flag to show login screen at launch.
     // Set this to false to skip login and go directly to onboarding/home in production.
     @AppStorage("showLoginAtLaunch") private var showLoginAtLaunch: Bool = true
-
+    
+    
     var body: some Scene {
         WindowGroup {
             Group {
