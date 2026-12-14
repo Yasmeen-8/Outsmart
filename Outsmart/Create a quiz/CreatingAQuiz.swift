@@ -18,8 +18,10 @@ struct CreatingAQuiz: View {
     @State private var timerEnabled = true
     @State private var timerValue = 5
     @State private var questions: [QuizQuestion] = []
+    @State private var showAIChatbot = false
     
     var body: some View {
+        
         VStack {
             HStack {
                 
@@ -37,12 +39,20 @@ struct CreatingAQuiz: View {
                     .font(.title)
                     .padding(20)
                 
-                Image(systemName: "brain.fill")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 43, height: 100)
-                    .padding()
+                Button{
+                    showAIChatbot = true
+                } label: {
+                    Image(systemName: "brain.fill")
+                                        .resizable()
+                                        .scaledToFit()
+                                        .frame(width: 43, height: 100)
+                                        .padding()
+                }
+                
+                .foregroundStyle(.black)
+                .background(AppColors.lightBeige)
             }
+            
             
             VStack(alignment: .leading, spacing: 6) {
                 Text("Title")
@@ -334,7 +344,7 @@ struct CreatingAQuiz: View {
                     Text("Set Timer")
                         .font(.title3)
                     
-                    Spacer()
+                        
                     
                     // Number and arrow disappear when timer is disabled
                     
@@ -398,9 +408,18 @@ struct CreatingAQuiz: View {
             //  End of stack
             
         }
-        .ignoresSafeArea(edges: .top)
+        .ignoresSafeArea(edges: .all)
         .background(AppColors.lightBeige)
-    } 
+        
+        .sheet(isPresented: $showAIChatbot){
+            
+            AIChatBot{ newQuestion in
+                
+                questions.append(contentsOf: newQuestion)
+                
+            }
+        }
+    }
     
     
 }

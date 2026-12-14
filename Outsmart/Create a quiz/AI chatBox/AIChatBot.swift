@@ -214,7 +214,7 @@ struct AIChatBot: View { //   Start of stack
                     .disabled(isLoading)
                 }
                 
-                .padding(.horizontal, 25)
+                .padding(.horizontal, 2)
                 
                 //   Text input
                 HStack{ //   Start of stack
