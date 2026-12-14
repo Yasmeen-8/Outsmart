@@ -125,13 +125,79 @@ struct AIChatBot: View { //   Start of stack
                                 id : \.self
                             ){ index in
                                 
-                                questionPreview(
-                                    
-                                )
+                              questionPreview(
+                                
+                                generatedQuestions[index],
+                                number: index + 1
+                              )
                                 
                             }
+                            
+                            Button{
+                                
+                                onAddedQuestions(generatedQuestions)
+                                dismiss()
+                            } label: {
+                                
+                                Text("Add to my quiz")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(maxWidth: .infinity)
+                                    .padding()
+                                    .background(AppColors.darkRed)
+                                    .clipShape(Capsule())
+                            }
+                            
+                            .padding(.top, 10)
                         }
+                        
+                        .padding(15)
+                        .background(Color.white.opacity(0.7))
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
                     }
+                }
+                
+                .padding(.horizontal, 20)
+                .padding(.top, 15)
+            }
+            
+            Spacer(minLength: 10)
+            
+            //   Error message
+            
+            if !errorMessage.isEmpty{
+                
+                Text(errorMessage)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.red)
+                    .padding(.horizontal, 25)
+                    .padding(.bottom, 8)
+            }
+            
+            //   Action buttons
+            
+            HStack(spacing: 10){
+                
+                Button{
+                    generateQuiz()
+                } label: {
+                    
+                    Text("Make me a quiz")
+                        .font(.system(size: 16))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .background(AppColors.darkRed)
+                        .clipShape(Capsule())
+                }
+                
+                .disabled(isLoading)
+                
+                Button{
+                    generatedQuestions()
+                }label: {
+                    
+                    Text("")
                 }
             }
             
@@ -139,6 +205,68 @@ struct AIChatBot: View { //   Start of stack
         } //   End of stack
         
     } //   End of stack
+    
+    
+    //   Question preview
+    
+    @ViewBuilder
+    private func questionPreview( //   Start of stack
+        _ question: QuizQuestion,
+        number: Int
+    ) -> some View{
+        VStack(alignment: .leading,spacing: 10){
+            
+            Text("Question \(number)")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(AppColors.darkRed)
+            
+            Text(question.question)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.black)
+            
+            if question.type == .mcq || question.type == .maq {
+                
+                ForEach(
+                    question.answers.indices,
+                    id: \.self
+                ){ index in
+                    
+                    HStack{
+                        
+                        Text(question.answers[index])
+                            .font(.system(size: 14))
+                        
+                        Spacer()
+                        
+                        let isCorrect = question.type == .mcq
+                        ? question.correctAnswer == index
+                        : question.correctAnswers.contains(index)
+                        
+                        if isCorrect{
+                            
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(.green)
+                        }
+                    }
+                    
+                    .padding(10)
+                    .background(Color.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                }
+            } else{
+                
+                Text("Correct asnwer: \(question.correctText)")
+                    .font(.system(size: 14))
+                    .foregroundStyle(.green)
+            }
+        }
+        
+        .padding(12)
+        .background(Color.white.opacity(0.5))
+        .clipShape(RoundedRectangle(cornerRadius: 15))
+    } //   End of stack
+    
+    
     
     //   Chat message model
     
@@ -149,6 +277,142 @@ struct AIChatBot: View { //   Start of stack
         var isUser: Bool
         
     } //   End of stack
+    
+    //   Generate quiz
+    
+    private func generateQuiz(){ //   Start of stack
+        
+        let userPrompt = prompt.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+        
+        guard !isLoading else {return}
+        
+        let finalPrompt = userPrompt.isEmpty
+        ? "Generate a general knowledge quiz."
+        : userPrompt
+        
+        prompt = ""
+        
+        Task{
+            await requestQuiz(finalPrompt)
+        }
+    } //   End of stack
+    
+    
+    //   Generate question
+    
+    private func generateQuestion(){ //   Start of stack
+        
+        let userPrompt = prompt.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+        
+        guard !userPrompt.isEmpty || !isLoading else {return}
+        
+        let finalPrompt = userPrompt.isEmpty
+        ? "Generate a general knowledge question."
+        : userPrompt
+        
+        prompt = ""
+        
+        Task{
+            await requestQuestion(finalPrompt)
+        }
+    } //   End of stack
+    
+    //   Quiz request
+    
+    @MainActor
+    private func requestQuiz(_ userPrompt: String) async{ //   Start of stack
+        
+        isLoading = true
+        errorMessage = ""
+        showGeneratedQuestions = false
+        generatedQuestions = []
+        
+        messages.append(
+            AIChatMessage(
+                text: userPrompt,
+                isUser: true
+            )
+        )
+        
+        do{
+            
+            let questions = try await aiService.generateQuiz(prompt: userPrompt)
+            
+            generatedQuestions = questions
+            showGeneratedQuestions = true
+            
+            messages.append(
+                AIChatMessage(
+                    text: "I've generated \(questions.count) questions for your quiz! Review them below.",
+                    isUser: false
+                )
+            )
+            
+        } catch{
+            errorMessage = error.localizedDescription
+            
+            messages.append(
+                AIChatMessage(
+                    text: "Sorry, I couldn't generate your quiz. Please try again",
+                    isUser: false
+                )
+            )
+        }
+        
+        isLoading = false
+    } //   End of stack
+    
+    //   Question request
+    
+    @MainActor
+    private func requestQuestion(_ userPrompt: String) async { //   Start of stack
+        
+        isLoading = true
+        errorMessage = ""
+        showGeneratedQuestions = false
+        generatedQuestions = []
+        
+        messages.append(
+            AIChatMessage(
+                text: userPrompt,
+                isUser: true
+            )
+        )
+        
+        do{
+            
+            let questions = try await aiService.generateQuestions(prompt: userPrompt)
+            
+            generatedQuestions = questions
+            showGeneratedQuestions = true
+            
+            messages.append(
+                AIChatMessage(
+                    text: "Here's your generated question! You can add it to your quiz below.",
+                    isUser: false
+                )
+            )
+
+        } catch{
+            
+            errorMessage = error.localizedDescription
+            
+            messages.append(
+                AIChatMessage(
+                    text: "Sorry, I couldn't generate your questions. Please try again",
+                    isUser: false
+                )
+            )
+        }
+        
+        isLoading = false
+    } //   End of stack
+    
+    
     
 } //   End of stack
 
