@@ -1,0 +1,13 @@
+
+
+'OutsmartMobileProgrammingProject' has been registered.
+Use this site key in the HTML code your site serves to users.
+{
+    6LfPT0cuAAAAAGuIPsEdwZhemm2Rqf3dZIEOdgNS
+}//Site Key
+
+Use this secret key for communication between your site and reCAPTCHA.
+If you are using SiteVerify, we recommend migrating to CreateAssessment
+{
+    6LfPT0cuAAAAAJK3fcpPyDDuNDogQJ25CN_8WZOa
+} //Secret key
