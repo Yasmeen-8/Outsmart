@@ -15,7 +15,7 @@ struct HomePage: View {
         ]
     
     let UserName: String
-    
+    @State private var showPrivateGame = false
     var body: some View {
         
         ZStack{
@@ -70,7 +70,7 @@ struct HomePage: View {
                 
                 // PLAY A PRIVATE GAME
                 Button(){
-                    //Take to the page that the play now button should take to
+                    showPrivateGame = true
                 } label: {
                     VStack{
                         Text("👥")
@@ -126,6 +126,9 @@ struct HomePage: View {
             }.padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }// END OF Z STACK
+        .fullScreenCover(isPresented: $showPrivateGame) {
+            PrivateGameView()
+        }
             
     }// END OF BODY  VIEW
 }// END OF VIEW
