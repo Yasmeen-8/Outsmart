@@ -43,10 +43,10 @@ struct CreatingAQuiz: View {
                     showAIChatbot = true
                 } label: {
                     Image(systemName: "brain.fill")
-                                        .resizable()
-                                        .scaledToFit()
-                                        .frame(width: 43, height: 100)
-                                        .padding()
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 43, height: 100)
+                        .padding()
                 }
                 
                 .foregroundStyle(.black)
@@ -150,6 +150,8 @@ struct CreatingAQuiz: View {
             
             //  End of stack
             
+            
+            
             /////////////////////////////////////////////////
             
             //  This horizontal stack is for creating the bar which contains all actions the user can interact with to create a quiz
@@ -159,7 +161,7 @@ struct CreatingAQuiz: View {
                 // MCQ button
                 
                 Button(action: {
-                    questions.append(QuizQuestion(type: .mcq))
+                    questions.append(makeQuestion(type: .mcq))
                 }) {
                     HStack(spacing: 10) {
                         Image(systemName: "plus.circle.fill")
@@ -174,7 +176,7 @@ struct CreatingAQuiz: View {
                 // Input button
                 
                 Button(action: {
-                    questions.append(QuizQuestion(type: .input))
+                    questions.append(makeQuestion(type: .input))
                 }) {
                     HStack(spacing: 10) {
                         Image(systemName: "plus.circle.fill")
@@ -189,7 +191,7 @@ struct CreatingAQuiz: View {
                 // MAQ button
                 
                 Button(action: {
-                    questions.append(QuizQuestion(type: .maq))
+                    questions.append(makeQuestion(type: .maq))
                 }) {
                     HStack(spacing: 10) {
                         Image(systemName: "plus.circle.fill")
@@ -206,133 +208,157 @@ struct CreatingAQuiz: View {
             .background(Color.gray.opacity(0.25))
             .clipShape(Capsule())
             
+
             //  Questions Area
-            
-            ForEach(Array(questions.enumerated()), id: \.offset) { index, question in
-                
+
+            ForEach(questions.indices, id: \.self) { index in
+
                 VStack(alignment: .leading, spacing: 12) {
-                    
-                    //  Question number
-                    
+
+                    // Question number
                     HStack {
+
                         Text("Question \(index + 1):")
                             .font(.headline)
-                        
+
                         Spacer()
-                        
-                        if question.type == .input {
+
+                        if questions[index].type == .input {
                             Text("Input question")
                                 .font(.caption)
                         }
                     }
-                    
-                    TextField("Question", text: .constant(""))
-                        .padding()
-                        .background(Color.white)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 5)
-                                .stroke(Color.gray, lineWidth: 1)
-                        )
-                    
-                    //  MCQ SECTION
-                    
-                    if question.type == .mcq {
-                        
+
+                    // Bind the question text to the actual question
+                    TextField(
+                        "Question",
+                        text: $questions[index].question
+                    )
+                    .padding()
+                    .background(Color.white)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 5)
+                            .stroke(Color.gray, lineWidth: 1)
+                    }
+
+                    // MCQ SECTION
+                    if questions[index].type == .mcq {
+
                         Text("Answers:")
                             .font(.subheadline)
-                        
+
                         VStack(spacing: 8) {
-                            ForEach(1...3, id: \.self) { number in
-                                
+
+                            // Display all answer options including AI generated ones
+                            ForEach(
+                                questions[index].answers.indices,
+                                id: \.self
+                            ) { optionIndex in
+
                                 HStack {
+
                                     TextField(
-                                        "Answer \(number)",
-                                        text: .constant("")
+                                        "Answer \(optionIndex + 1)",
+                                        text: $questions[index].answers[optionIndex]
                                     )
                                     .padding(8)
                                     .background(Color.white)
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 3)
-                                            .stroke(Color.gray, lineWidth: 1)
+
+                                    // Select the single correct answer
+                                    Button {
+
+                                        questions[index].correctAnswer = optionIndex
+
+                                    } label: {
+
+                                        Image(
+                                            systemName:
+                                                questions[index].correctAnswer == optionIndex
+                                                ? "largecircle.fill.circle"
+                                                : "circle"
+                                        )
+                                        .foregroundStyle(AppColors.darkRed)
                                     }
-                                    
-                                    Image(systemName: "circle")
-                                        .foregroundStyle(.black)
                                 }
                             }
-                            
-                            HStack {
-                                Spacer()
-                                Image(systemName: "plus.circle.fill")
-                                Text("Add an Option")
-                                Spacer()
-                            }
-                            .font(.caption)
                         }
-                        
                     }
-                    
-                    //  MAQ SECTION
-                    
-                    else if question.type == .maq {
-                        
+
+                    // MAQ SECTION
+                    else if questions[index].type == .maq {
+
                         Text("Answers:")
                             .font(.subheadline)
-                        
+
                         VStack(spacing: 8) {
-                            ForEach(1...3, id: \.self) { number in
-                                
+
+                            ForEach(
+                                questions[index].answers.indices,
+                                id: \.self
+                            ) { optionIndex in
+
                                 HStack {
+
                                     TextField(
-                                        "Answer \(number)",
-                                        text: .constant("")
+                                        "Answer \(optionIndex + 1)",
+                                        text: $questions[index].answers[optionIndex]
                                     )
                                     .padding(8)
                                     .background(Color.white)
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 3)
-                                            .stroke(Color.gray, lineWidth: 1)
+
+                                    // Select or deselect multiple correct answers
+                                    Button {
+
+                                        if questions[index].correctAnswers.contains(optionIndex) {
+
+                                            questions[index].correctAnswers.remove(optionIndex)
+
+                                        } else {
+
+                                            questions[index].correctAnswers.insert(optionIndex)
+                                        }
+
+                                    } label: {
+
+                                        Image(
+                                            systemName:
+                                                questions[index].correctAnswers.contains(optionIndex)
+                                                ? "checkmark.square.fill"
+                                                : "square"
+                                        )
+                                        .foregroundStyle(AppColors.darkRed)
                                     }
-                                    
-                                    Image(systemName: "square")
-                                        .foregroundStyle(.black)
                                 }
                             }
                         }
-                        
-                        HStack {
-                            Spacer()
-                            Image(systemName: "plus.circle")
-                            Text("Add an Option")
-                            Spacer()
-                        }
-                        .font(.caption)
-                        
                     }
-                    
-                    //  INPUT SECTION
-                    
-                    else if question.type == .input {
-                        
+
+                    // INPUT SECTION
+                    else if questions[index].type == .input {
+
                         Text("Correct answer:")
                             .font(.subheadline)
-                        
-                        TextField("Answer", text: .constant(""))
-                            .padding(10)
-                            .background(Color.white)
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 3)
-                                    .stroke(Color.gray, lineWidth: 1)
-                            }
-                        
-                        Toggle("Open Answer", isOn: .constant(false))
-                            .tint(AppColors.darkRed)
+
+                        TextField(
+                            "Answer",
+                            text: $questions[index].correctText
+                        )
+                        .padding(10)
+                        .background(Color.white)
+
+                        Toggle(
+                            "Open Answer",
+                            isOn: $questions[index].openAnswer
+                        )
+                        .tint(AppColors.darkRed)
                     }
                 }
+
                 .padding()
                 .background(Color.gray.opacity(0.15))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             }
+
             
             //  This vertical stack is for creating the timer functionality
             
@@ -344,7 +370,7 @@ struct CreatingAQuiz: View {
                     Text("Set Timer")
                         .font(.title3)
                     
-                        
+                    
                     
                     // Number and arrow disappear when timer is disabled
                     
@@ -407,6 +433,8 @@ struct CreatingAQuiz: View {
             
             //  End of stack
             
+        
+            
         }
         .ignoresSafeArea(edges: .all)
         .background(AppColors.lightBeige)
@@ -419,8 +447,33 @@ struct CreatingAQuiz: View {
                 
             }
         }
+        
+        
     }
     
+    
+    //   Creates a new question and makes sure MCQ and MAQ questions have four answer options
+    
+    private func makeQuestion(type: QuestionType) -> QuizQuestion{
+        
+        var newQuestion = QuizQuestion(type: type)
+        
+        if type == .mcq || type == .maq{
+            
+            //   Add missing options if the question starts with fewer than 4
+            
+            let missingOptions = max(0, 4 - newQuestion.answers.count)
+            
+            newQuestion.answers.append(
+                contentsOf: Array(
+                    repeating: "",
+                    count: missingOptions
+                )
+            )
+        }
+        
+        return newQuestion
+    }
     
 }
 

@@ -359,24 +359,30 @@ struct AIChatBot: View { //   Start of stack
     
     //   Generate question
     
-    private func generateQuestion(){ //   Start of stack
-        
+    
+    private func generateQuestion() { //   Start of
+
         let userPrompt = prompt.trimmingCharacters(
             in: .whitespacesAndNewlines
         )
-        
-        guard !userPrompt.isEmpty || !isLoading else {return}
-        
+
+        // Stop if another request is already running
+        guard !isLoading else {
+            return
+        }
+
+        // Use a general question if the user leaves the prompt empty
         let finalPrompt = userPrompt.isEmpty
-        ? "Generate a general knowledge question."
-        : userPrompt
-        
+            ? "Generate a general knowledge question."
+            : userPrompt
+
         prompt = ""
-        
-        Task{
+
+        Task {
             await requestQuestion(finalPrompt)
         }
     } //   End of stack
+    
     
     //   Quiz request
     

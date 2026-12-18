@@ -3,18 +3,18 @@ import UIKit
 import FirebaseCore
 import FirebaseAppCheck
 
-class AppDelegate: NSObject, UIApplicationDelegate {
+/*class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions:
                      [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         FirebaseApp.configure()   // Connect the app to Firebase
         return true
     }
-}
+}*/
 
 @main
 struct OutsmartApp: App {
-    @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
+   /* @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
     @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding: Bool = false // saves within the app if the user have seen the on boarding process
     
@@ -25,13 +25,24 @@ struct OutsmartApp: App {
     
     // Temporary development flag to show login screen at launch.
     // Set this to false to skip login and go directly to onboarding/home in production.
-    @AppStorage("showLoginAtLaunch") private var showLoginAtLaunch: Bool = true
+    @AppStorage("showLoginAtLaunch") private var showLoginAtLaunch: Bool = true*/
+    
+    init(){
+        
+        let providerFactory = AppCheckDebugProviderFactory()
+        
+        AppCheck.setAppCheckProviderFactory(providerFactory)
+        
+        FirebaseApp.configure()
+    }
     
     
     var body: some Scene {
         WindowGroup {
             Group {
-                if auth.isCheckingSession {
+                
+                CreatingAQuiz()
+               /* if auth.isCheckingSession {
                     CustomLoadingView(isFullScreen: true)
 
                 } else if auth.hasSessionRestoreFailed {
@@ -74,17 +85,17 @@ struct OutsmartApp: App {
                 if !hasCheckedSession {
                     hasCheckedSession = true
                     await auth.restoreSession()
-                }
+                }*/
             }
         }
-        .environment(auth)
+       /* .environment(auth)
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active && auth.player != nil && !auth.isCheckingSession {
                 Task {
                     await auth.syncEmail()
                 }
             }
-        }
+        }*/
     }
 }
 
