@@ -28,7 +28,6 @@ final class AIQuizService {
     init() {
         let ai = FirebaseAI.firebaseAI(backend: .googleAI())
         
-        // Use the current Gemini Flash model.
         // JSON mode helps the AI return data that can be decoded.
         model = ai.generativeModel(
             modelName: "gemini-3.8-flash",

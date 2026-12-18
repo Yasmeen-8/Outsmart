@@ -27,14 +27,15 @@ struct OutsmartApp: App {
     // Set this to false to skip login and go directly to onboarding/home in production.
     @AppStorage("showLoginAtLaunch") private var showLoginAtLaunch: Bool = true*/
     
-    init(){
-        
-        let providerFactory = AppCheckDebugProviderFactory()
-        
-        AppCheck.setAppCheckProviderFactory(providerFactory)
-        
-        FirebaseApp.configure()
-    }
+    init() {
+            #if DEBUG
+            AppCheck.setAppCheckProviderFactory(
+                AppCheckDebugProviderFactory()
+            )
+            #endif
+
+            FirebaseApp.configure()
+        }
     
     
     var body: some Scene {
