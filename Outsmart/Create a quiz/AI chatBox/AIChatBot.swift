@@ -226,7 +226,7 @@ struct AIChatBot: View { //   Start of stack
                     )
                     
                     .font(.system(size: 18))
-                    .lineLimit(1...3)
+                
                     .disabled(isLoading)
                     
                     Button{
