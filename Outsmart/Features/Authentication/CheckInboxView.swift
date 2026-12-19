@@ -84,12 +84,7 @@ struct CheckInboxView: View {
             .disabled(auth.isLoading)
             
             if auth.isLoading {
-                Color.black.opacity(0.4)
-                    .ignoresSafeArea()
-
-                ProgressView()
-                    .tint(.white)
-                    .scaleEffect(1.5)
+                CustomLoadingView(isFullScreen: true)
             }
         }
         .task(id: countdownID) { await startCountdown() }

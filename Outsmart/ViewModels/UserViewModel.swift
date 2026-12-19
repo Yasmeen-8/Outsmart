@@ -42,4 +42,31 @@ class UserViewModel {
 
         isLoading = false
     }
+    
+    // Change account privacy
+    func updatePrivacy(auth: AuthViewModel, isPrivate: Bool) async {
+
+        guard let player = auth.player else {
+            errorMessage = "Player not found."
+            return
+        }
+
+        isLoading = true
+        errorMessage = ""
+
+        do {
+            try await userService.updatePrivacy(userID: player.id, isPrivate: isPrivate)
+
+            if auth.player?.id == player.id {
+                auth.player?.isPrivate = isPrivate
+            }
+
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+
+        isLoading = false
+    }
+    
+    
 }

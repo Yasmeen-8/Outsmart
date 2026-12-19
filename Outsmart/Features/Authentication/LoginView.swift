@@ -15,7 +15,6 @@ struct LoginView: View {
     @State private var username = ""
     @State private var password = ""
     @State private var showValidation = false
-
     
     var body: some View {
             NavigationStack {
@@ -99,7 +98,7 @@ struct LoginView: View {
 
                     // Loading overlay
                     if auth.isLoading {
-                        CustomLoadingView()
+                        CustomLoadingView(isFullScreen: true)
                     }
                 }
             }

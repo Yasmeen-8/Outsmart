@@ -8,7 +8,6 @@
 import SwiftUI
 
 struct CustomLoadingView: View {
-
     var isFullScreen: Bool = false
 
     var body: some View {
@@ -27,6 +26,7 @@ struct CustomLoadingView: View {
                     .foregroundStyle(AppColors.darkRed)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

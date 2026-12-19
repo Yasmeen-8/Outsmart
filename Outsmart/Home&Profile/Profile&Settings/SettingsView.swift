@@ -10,6 +10,9 @@ import SwiftUI
 struct SettingsView: View {
     
     @Environment(AuthViewModel.self) private var auth
+    
+    @State private var userViewModel = UserViewModel()
+    
     @State private var showLogoutPopup = false
     @State private var showSuccessToast = false
 
@@ -23,6 +26,30 @@ struct SettingsView: View {
                     .font(.system(size: 30))
                     .fontWeight(.bold)
                     .foregroundStyle(.black)
+                
+                // Account privacy
+                VStack(alignment: .leading, spacing: 8) {
+
+                    Toggle(isOn: Binding(
+                        get: {
+                            auth.player?.isPrivate ?? false
+                        },
+                        set: { newValue in
+                            Task {
+                                await userViewModel.updatePrivacy(auth: auth, isPrivate: newValue)
+                            }
+                        }
+                    )) {
+                        Label("Private Account", systemImage: "lock")
+                    }
+                    .tint(AppColors.darkRed)
+                    .foregroundStyle(.black)
+                    .disabled(userViewModel.isLoading || auth.player == nil)
+
+                    Text("When your account is private, only friends can view your achievements and published quizzes on your profile.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.gray)
+                }
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Account")
@@ -81,12 +108,10 @@ struct SettingsView: View {
             }
             .frame(maxWidth: 400)
             .padding(.horizontal, 25)
+            .padding(.bottom,15)
             
             if showLogoutPopup {
-                Color.black.opacity(0.4)
-                    .ignoresSafeArea()
 
-                //Logout Popup
                 CustomPopup(
                     title: "Log Out?",
                     message: "Are you sure you want to log out?",
@@ -103,7 +128,13 @@ struct SettingsView: View {
                 )
             }
         }
+        .toolbar(.hidden, for: .tabBar)
         .onAppear { auth.errorMessage = "" }
+        .overlay {
+            if userViewModel.isLoading {
+                CustomLoadingView(isFullScreen: true)
+            }
+        }
         .overlay(alignment: .top) {
             if showSuccessToast {
                 CustomToast(message: "Password changed successfully!")

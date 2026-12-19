@@ -94,8 +94,6 @@ struct ChangeEmailView: View {
 
             // Confirmation popup
             if showPopup {
-                Color.black.opacity(0.4)
-                    .ignoresSafeArea()
 
                 CustomPopup(
                     title: "Change Email?",
@@ -126,14 +124,8 @@ struct ChangeEmailView: View {
                 )
             }
 
-            // Loading indicator
             if auth.isLoading {
-                Color.black.opacity(0.4)
-                    .ignoresSafeArea()
-
-                ProgressView()
-                    .tint(.white)
-                    .scaleEffect(1.5)
+                CustomLoadingView(isFullScreen: true)
             }
         }
         .onAppear {
