@@ -88,9 +88,7 @@ struct EditProfileView: View {
             .disabled(userViewModel.isLoading)
             
             if showPopup {
-                Color.black.opacity(0.4)
-                    .ignoresSafeArea()
-                
+
                 CustomPopup(
                     title: "Save Changes?",
                     message: "Are you sure you want to save your changes?",
@@ -113,16 +111,11 @@ struct EditProfileView: View {
                     }
                 )
             }
-            
             if userViewModel.isLoading {
-                Color.black.opacity(0.4)
-                    .ignoresSafeArea()
-
-                ProgressView()
-                    .tint(.white)
-                    .scaleEffect(1.5)
+                CustomLoadingView(isFullScreen: true)
             }
         }
+        .toolbar(.hidden, for: .tabBar)
         .onAppear { loadPlayerData() }
         .sheet(isPresented: $showProfilePictures) {
             ProfilePictureSelectionView(
@@ -150,6 +143,7 @@ struct EditProfileView: View {
                !bio.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
                !newProfilePicture.isEmpty
     }
+    
 }
 
 #Preview {

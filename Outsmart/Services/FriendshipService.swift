@@ -5,3 +5,316 @@
 //  Created by Zahraa on 14/12/2026.
 //
 
+import Foundation
+import FirebaseFirestore
+
+class FriendshipService {
+
+    private let db = Firestore.firestore()
+
+    //Send a request
+    func sendFriendRequest(senderID: String, receiverID: String) async throws {
+
+        // Prevent sending a request to yourself
+        guard senderID != receiverID else {
+            throw NSError(domain: "FriendshipService", code: 1, userInfo: [NSLocalizedDescriptionKey: "You cannot send a friend request to yourself."])
+        }
+        
+        //Generate the request ID
+        let requestID = [senderID, receiverID].sorted().joined(separator: "_")
+        
+        let request = FriendRequest(id: requestID, senderID: senderID, receiverID: receiverID, createdAt: Date())
+        
+        let requestRef = db.collection("friendRequests").document(requestID)
+        
+        let requestData = try Firestore.Encoder().encode(request)
+        
+        let senderRef = db.collection("players").document(senderID)
+        
+        _ = try await db.runTransaction { transaction, errorPointer in
+
+            do {
+                let existingRequest = try transaction.getDocument(requestRef)
+                
+                let senderDocument = try transaction.getDocument(senderRef)
+
+                let sender = try senderDocument.data(as: Player.self)
+
+                guard !sender.friends.contains(receiverID) else {
+                    throw NSError(domain: "FriendshipService", code: 2, userInfo: [NSLocalizedDescriptionKey: "You are already friends with this player."])
+                }
+
+                if existingRequest.exists {
+                    let oldRequest = try existingRequest.data(as: FriendRequest.self)
+
+                    if oldRequest.status == .pending {
+                        throw NSError(domain: "FriendshipService", code: 3, userInfo: [NSLocalizedDescriptionKey: "A pending friend request already exists."])
+                    }
+                }
+                
+                transaction.setData(requestData, forDocument: requestRef)
+
+                return nil
+
+            } catch {
+                errorPointer?.pointee = error as NSError
+                return nil
+            }
+        }
+    }
+    
+    // Listen for changes to received friend requests
+    func listenToIncomingRequests(
+        userID: String,
+        completion: @escaping (Result<[FriendRequest], Error>) -> Void
+    ) -> ListenerRegistration {
+
+        return db.collection("friendRequests")
+            .whereField("receiverID", isEqualTo: userID)
+            .whereField("status", isEqualTo: "pending")
+            .addSnapshotListener { snapshot, error in
+
+                if let error = error {
+                    completion(.failure(error))
+                    return
+                }
+
+                guard let snapshot = snapshot else {
+                    return
+                }
+
+                do {
+                    let requests = try snapshot.documents.map { document in
+                        try document.data(as: FriendRequest.self)
+                    }
+
+                    completion(.success(requests))
+
+                } catch {
+                    completion(.failure(error))
+                }
+            }
+    }
+    
+    // Listen for changes to sent friend requests
+    func listenToOutgoingRequests( userID: String, completion: @escaping (Result<[FriendRequest], Error>) -> Void) -> ListenerRegistration {
+        return db.collection("friendRequests")
+            .whereField("senderID", isEqualTo: userID)
+            .whereField("status", isEqualTo: "pending")
+            .addSnapshotListener { snapshot, error in
+
+                if let error = error {
+                    completion(.failure(error))
+                    return
+                }
+
+                guard let snapshot = snapshot else {
+                    return
+                }
+
+                do {
+                    let requests = try snapshot.documents.map { document in
+                        try document.data(as: FriendRequest.self)
+                    }
+
+                    completion(.success(requests))
+
+                } catch {
+                    completion(.failure(error))
+                }
+            }
+    }
+    
+    // Listen for changes to the player's friend IDs
+    func listenToFriendIDs(
+        userID: String,
+        completion: @escaping (Result<[String], Error>) -> Void
+    ) -> ListenerRegistration {
+
+        return db.collection("players")
+            .document(userID)
+            .addSnapshotListener { snapshot, error in
+
+                if let error = error {
+                    completion(.failure(error))
+                    return
+                }
+
+                guard let snapshot = snapshot else {
+                    return
+                }
+
+                do {
+                    let player = try snapshot.data(as: Player.self)
+
+                    completion(.success(player.friends))
+
+                } catch {
+                    completion(.failure(error))
+                }
+            }
+    }
+    
+    //getting all requests that you got
+    func getIncomingRequests(userID: String) async throws -> [FriendRequest] {
+        let snapshot = try await db.collection("friendRequests")
+            .whereField("receiverID", isEqualTo: userID)
+            .whereField("status", isEqualTo: "pending")
+            .getDocuments()
+        
+        //decode into swift objects
+        return try snapshot.documents.map { document in
+            try document.data(as: FriendRequest.self)
+        }
+    }
+    
+    //getting all requests that you sent
+    func getOutgoingRequests(userID: String) async throws -> [FriendRequest] {
+
+        let snapshot = try await db.collection("friendRequests")
+            .whereField("senderID", isEqualTo: userID)
+            .whereField("status", isEqualTo: "pending")
+            .getDocuments()
+
+        return try snapshot.documents.map { document in
+            try document.data(as: FriendRequest.self)
+        }
+    }
+    
+    //accept requests
+    func acceptFriendRequest(requestID: String) async throws {
+        
+        let requestRef = db.collection("friendRequests").document(requestID)
+        
+        _ = try await db.runTransaction { transaction, errorPointer in
+
+            do {
+                let requestDocument = try transaction.getDocument(requestRef)
+
+                let friendRequest = try requestDocument.data(as: FriendRequest.self)
+                
+                guard friendRequest.status == .pending else {
+                    throw NSError(domain: "FriendshipService", code: 6, userInfo: [NSLocalizedDescriptionKey: "This friend request is no longer pending."])
+                }
+                
+                let senderRef = self.db.collection("players").document(friendRequest.senderID)
+
+                let receiverRef = self.db.collection("players").document(friendRequest.receiverID)
+                
+                transaction.updateData(["friends": FieldValue.arrayUnion([friendRequest.receiverID])], forDocument: senderRef)
+
+                transaction.updateData(["friends": FieldValue.arrayUnion([friendRequest.senderID])], forDocument: receiverRef)
+                
+                transaction.updateData(["status": FriendRequestStatus.accepted.rawValue], forDocument: requestRef)
+
+                return nil
+
+            } catch {
+                errorPointer?.pointee = error as NSError
+                return nil
+            }
+        }
+    }
+    
+    //decline request
+    func declineFriendRequest(requestID: String) async throws {
+
+        let requestRef = db.collection("friendRequests").document(requestID)
+
+        try await requestRef.updateData(["status": FriendRequestStatus.declined.rawValue])
+    }
+    
+    //cancel request
+    func cancelFriendRequest(requestID: String) async throws {
+
+        let requestRef = db.collection("friendRequests").document(requestID)
+
+        try await requestRef.updateData(["status": FriendRequestStatus.cancelled.rawValue])
+    }
+    
+    //unfried
+    func removeFriend(userID: String, friendID: String) async throws {
+
+        let requestID = [userID, friendID].sorted().joined(separator: "_")
+
+        let requestRef = db.collection("friendRequests").document(requestID)
+        
+        _ = try await db.runTransaction { transaction, errorPointer in
+
+            do {
+
+                let requestDocument = try transaction.getDocument(requestRef)
+
+                let friendRequest = try requestDocument.data(as: FriendRequest.self)
+                
+                guard friendRequest.status == .accepted else {
+                    throw NSError(domain: "FriendshipService", code: 7, userInfo: [NSLocalizedDescriptionKey: "This friendship does not exist."])
+                }
+                
+                let senderRef = self.db.collection("players").document(friendRequest.senderID)
+
+                let receiverRef = self.db.collection("players").document(friendRequest.receiverID)
+                
+                transaction.updateData(["friends": FieldValue.arrayRemove([friendRequest.receiverID])], forDocument: senderRef)
+
+                transaction.updateData(["friends": FieldValue.arrayRemove([friendRequest.senderID])], forDocument: receiverRef)
+                
+                transaction.updateData(["status": FriendRequestStatus.removed.rawValue], forDocument: requestRef)
+                return nil
+
+            } catch {
+                errorPointer?.pointee = error as NSError
+                return nil
+            }
+        }
+    }
+    
+    // Retrieve the player's friend IDs
+    func getFriendIDs(userID: String) async throws -> [String] {
+        let document = try await db.collection("players").document(userID).getDocument(source: .server)
+        
+        let player = try document.data(as: Player.self)
+        return player.friends
+    }
+    
+    // Retrieve friends' public profiles
+    func getFriends(userID: String) async throws -> [PublicProfile] {
+        let friendIDs = try await getFriendIDs(userID: userID)
+
+        var friends: [PublicProfile] = []
+
+        for friendID in friendIDs {
+            let document = try await db.collection("publicProfiles").document(friendID).getDocument()
+
+            let profile = try document.data(as: PublicProfile.self)
+
+            friends.append(profile)
+        }
+
+        return friends
+    }
+    
+    // Search for players by username
+    func searchPlayers(username: String, currentUserID: String) async throws -> [PublicProfile] {
+        let snapshot = try await db.collection("publicProfiles")
+            .whereField("username", isGreaterThanOrEqualTo: username)
+            .whereField("username", isLessThanOrEqualTo: username + "\u{f8ff}")
+            .limit(to: 20)
+            .getDocuments()
+
+        let profiles = try snapshot.documents.map { document in
+            try document.data(as: PublicProfile.self)
+        }
+
+        return profiles.filter { profile in
+            profile.id != currentUserID
+        }
+    }
+    
+    // Retrieve a player's public profile
+    func getPublicProfile(userID: String) async throws -> PublicProfile {
+        let document = try await db.collection("publicProfiles").document(userID).getDocument()
+
+        return try document.data(as: PublicProfile.self)
+    }
+}

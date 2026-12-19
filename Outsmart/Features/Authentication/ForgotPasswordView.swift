@@ -25,7 +25,7 @@ struct ForgotPasswordView: View {
 
                 CustomTextField(title: "Enter Your Email", placeholder: "Enter your email", text: $email, showValidation: showValidation,
                                 errorMessage: showValidation && !isValidEmail() ? "Please enter a valid email address." : "")
-                
+    
                 if !auth.errorMessage.isEmpty {
                     Text(auth.errorMessage)
                         .font(.system(size: 14))
@@ -54,15 +54,8 @@ struct ForgotPasswordView: View {
             .padding(.top, 20)
             .disabled(auth.isLoading)
             
-            //LOADING
             if auth.isLoading {
-                Color.black.opacity(0.4)
-                    .ignoresSafeArea()
-
-                ProgressView()
-                    .tint(.white)
-                    .scaleEffect(1.5)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CustomLoadingView(isFullScreen: true)
             }
         }
         .onAppear {

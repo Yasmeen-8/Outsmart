@@ -15,7 +15,7 @@ struct HomeScreenView: View {
                 .tabItem(){
                     Label("Achivements", systemImage: "trophy")
                 }
-            Friends()
+            FriendsView()
                 .tabItem(){
                     Label("Friends", systemImage: "person.3.fill")
                 }
