@@ -9,6 +9,7 @@ import SwiftUI
 import FirebaseCore
 
 struct FriendProfileView: View {
+    @Environment(ThemeViewModel.self) private var themeViewModel
 
     let player: PublicProfile
     let friendshipViewModel: FriendshipViewModel
@@ -16,152 +17,111 @@ struct FriendProfileView: View {
     // Passes the selected player to the parent view.
     var onUnfriend: (PublicProfile) -> Void
 
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
 
     // Determines whether the full profile can be displayed.
     private var canViewProfile: Bool {
-
         return !player.isPrivate ||
             friendshipViewModel.isFriend(playerID: player.id)
     }
 
-
     var body: some View {
-
         ZStack {
-
-            AppColors.lightBeige
+            theme.background
                 .ignoresSafeArea()
 
             ScrollView {
-
                 VStack(spacing: 13) {
-
                     // MARK: - Player Name
-
                     if canViewProfile {
-
                         Text(player.firstName)
                             .font(.system(size: 32))
                             .fontWeight(.bold)
-                            .foregroundStyle(.black)
+                            .foregroundStyle(theme.bodyText)
                     }
 
-
                     // MARK: - Profile Image
-
                     Image(player.profileImage)
                         .resizable()
                         .scaledToFill()
                         .frame(width: 160, height: 160)
                         .clipShape(Circle())
 
-
                     // MARK: - Username
-
                     Text("@\(player.username)")
                         .font(.system(size: 22))
                         .fontWeight(.semibold)
-                        .foregroundStyle(.black)
-
+                        .foregroundStyle(theme.bodyText)
 
                     // MARK: - Level
-
                     Text("Level \(player.level)")
                         .font(.system(size: 16))
                         .fontWeight(.semibold)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(theme.buttonText)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 6)
-                        .background(AppColors.darkRed)
+                        .background(theme.primary)
                         .clipShape(Capsule())
 
-
                     // MARK: - Bio
-
                     if canViewProfile {
-
                         Text(player.bio)
                             .font(.system(size: 20))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(theme.bodyText)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 20)
                     }
 
-
                     // MARK: - Friendship Actions
-
-                    FriendshipActions(
-                        player: player,
-                        friendshipViewModel: friendshipViewModel,
-                        style: .fullWidth,
-                        onUnfriend: onUnfriend
-                    )
-                    .padding(.vertical, 10)
-
+                    FriendshipActions(player: player, friendshipViewModel: friendshipViewModel, style: .fullWidth, onUnfriend: onUnfriend)
+                        .padding(.vertical, 10)
 
                     if canViewProfile {
-
                         // MARK: - Badges
-
                         VStack(alignment: .leading, spacing: 12) {
-
                             Text("Badges")
                                 .font(.system(size: 25))
                                 .fontWeight(.bold)
-                                .foregroundStyle(AppColors.darkRed)
+                                .foregroundStyle(theme.text)
 
                             HStack(spacing: 30) {
-
                                 Image(systemName: "medal.fill")
-
                                 Image(systemName: "medal.fill")
-
                                 Image(systemName: "medal.fill")
                             }
                             .font(.system(size: 40))
-                            .foregroundStyle(.gray)
+                            .foregroundStyle(theme.secondaryText)
                             .frame(maxWidth: .infinity)
                             .padding(18)
-                            .background(.white.opacity(0.5))
+                            .background(theme == .light ? Color.white.opacity(0.5) : theme.surface)
                             .cornerRadius(15)
                         }
 
-
                         // MARK: - Published Quizzes
-
                         Button {
-
                             // TODO: Display the player's published quizzes.
-
                         } label: {
-
-                            CustomRow(
-                                title: "Quizzes",
-                                icon: "list.bullet.clipboard"
-                            )
+                            CustomRow(title: "Quizzes", icon: "list.bullet.clipboard")
                         }
-
-
                     } else {
-
                         // MARK: - Private Account
-
                         VStack(spacing: 15) {
-
                             Divider()
 
                             Image(systemName: "lock.fill")
                                 .font(.system(size: 45))
-                                .foregroundStyle(AppColors.darkRed)
+                                .foregroundStyle(theme.text)
 
                             Text("This account is private")
                                 .font(.system(size: 22))
                                 .fontWeight(.bold)
-                                .foregroundStyle(AppColors.darkRed)
+                                .foregroundStyle(theme.text)
 
                             Text("Add this player as a friend to view their full profile.")
                                 .font(.system(size: 16))
-                                .foregroundStyle(.gray)
+                                .foregroundStyle(theme.secondaryText)
                                 .multilineTextAlignment(.center)
                         }
                         .padding(.top, 20)
@@ -173,92 +133,8 @@ struct FriendProfileView: View {
                 .frame(maxWidth: .infinity)
             }
         }
+        .tint(theme.text)
         .navigationBarTitleDisplayMode(.inline)
+        .hideCustomTabBar()
     }
-}
-
-
-// MARK: - Public Account Preview
-
-#Preview("Public Account") {
-
-    if FirebaseApp.app() == nil {
-
-        FirebaseApp.configure()
-    }
-
-    let viewModel = FriendshipViewModel()
-
-    var previewPlayer = Player(
-        id: "preview1",
-        username: "sara123",
-        firstName: "Sara",
-        lastName: "Ahmed",
-        email: "sara@example.com",
-        profileImage: "avatar_01",
-        bio: "I love quizzes and learning new things!"
-    )
-
-    previewPlayer.isPrivate = false
-
-    let player = PublicProfile(player: previewPlayer)
-
-    viewModel.hasLoadedFriendshipData = true
-
-    return NavigationStack {
-
-        FriendProfileView(
-            player: player,
-            friendshipViewModel: viewModel,
-            onUnfriend: { selectedPlayer in
-
-                print("Remove \(selectedPlayer.username)")
-            }
-        )
-    }
-    .environment(AuthViewModel())
-    .allowsHitTesting(false)
-}
-
-
-// MARK: - Private Account Preview
-
-#Preview("Private Account") {
-
-    if FirebaseApp.app() == nil {
-
-        FirebaseApp.configure()
-    }
-
-    let viewModel = FriendshipViewModel()
-
-    var previewPlayer = Player(
-        id: "preview2",
-        username: "noor123",
-        firstName: "Noor",
-        lastName: "Hassan",
-        email: "noor@example.com",
-        profileImage: "avatar_02",
-        bio: "Welcome to my profile!"
-    )
-
-    previewPlayer.isPrivate = true
-
-    let player = PublicProfile(player: previewPlayer)
-
-    viewModel.hasLoadedFriendshipData = true
-
-    return NavigationStack {
-
-        FriendProfileView(
-            player: player,
-            friendshipViewModel: viewModel,
-            onUnfriend: { selectedPlayer in
-
-                print("Remove \(selectedPlayer.username)")
-            }
-        )
-    }
-    .environment(AuthViewModel())
-    .allowsHitTesting(false)
 }

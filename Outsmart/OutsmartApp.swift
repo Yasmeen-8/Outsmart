@@ -4,50 +4,41 @@ import FirebaseCore
 import FirebaseAppCheck
 
 class AppDelegate: NSObject, UIApplicationDelegate {
-    func application(_ application: UIApplication,
-                     didFinishLaunchingWithOptions launchOptions:
-                     [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        FirebaseApp.configure()   // Connect the app to Firebase
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         return true
     }
 }
 
 @main
 struct OutsmartApp: App {
-   @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
-    @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
-    @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding: Bool = false // saves within the app if the user have seen the on boarding process
-    
-    @Environment(\.scenePhase) private var scenePhase
-    
-    @State private var auth = AuthViewModel()
-    @State private var hasCheckedSession = false
-    
-    // Temporary development flag to show login screen at launch.
-    // Set this to false to skip login and go directly to onboarding/home in production.
-    @AppStorage("showLoginAtLaunch") private var showLoginAtLaunch: Bool = true
-    
-    
-    //  App check for the AI
-    init() {
-            #if DEBUG
-            AppCheck.setAppCheckProviderFactory(
-                AppCheckDebugProviderFactory()
-            )
-            #endif
+    @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
-            FirebaseApp.configure()
-        }
-    
-    
+    @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
+    @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding: Bool = false
+    @AppStorage("showLoginAtLaunch") private var showLoginAtLaunch: Bool = true
+
+    @Environment(\.scenePhase) private var scenePhase
+
+    @State private var auth = AuthViewModel()
+    @State private var themeViewModel = ThemeViewModel()
+    @State private var notificationViewModel: NotificationViewModel
+    @State private var hasCheckedSession = false
+
+    // App Check for the AI
+    init() {
+        #if DEBUG
+        AppCheck.setAppCheckProviderFactory(AppCheckDebugProviderFactory())
+        #endif
+
+        FirebaseApp.configure()
+        _notificationViewModel = State(initialValue: NotificationViewModel())
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
-                
-                CreatingAQuiz()
-               if auth.isCheckingSession {
+                if auth.isCheckingSession {
                     CustomLoadingView(isFullScreen: true)
-
                 } else if auth.hasSessionRestoreFailed {
                     ZStack {
                         AppColors.lightBeige
@@ -65,13 +56,10 @@ struct OutsmartApp: App {
                             }
                         )
                     }
-
                 } else if !hasSeenWelcome {
                     AppLaunchView()
-
                 } else if auth.userID != nil, auth.admin != nil {
                     AdminDashboardView()
-                    
                 } else if auth.userID != nil, let player = auth.player {
                     // Restore when onboarding is completed
                     // if hasSeenOnboarding {
@@ -79,19 +67,29 @@ struct OutsmartApp: App {
                     // } else {
                     //     OnBoardingView()
                     // }
-
                 } else {
                     LoginView()
                 }
             }
+            .modifier(SystemAppearanceModifier(themeViewModel: themeViewModel))
+            .preferredColorScheme(themeViewModel.appearancePreference.colorScheme)
             .task {
                 if !hasCheckedSession {
                     hasCheckedSession = true
                     await auth.restoreSession()
                 }
             }
+            .task(id: auth.userID) {
+                if let userID = auth.userID {
+                    notificationViewModel.startListening(userID: userID)
+                } else {
+                    notificationViewModel.stopListening()
+                }
+            }
         }
-       .environment(auth)
+        .environment(auth)
+        .environment(notificationViewModel)
+        .environment(themeViewModel)
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active && auth.player != nil && !auth.isCheckingSession {
                 Task {
@@ -102,3 +100,16 @@ struct OutsmartApp: App {
     }
 }
 
+// Observes appearance changes inside the window
+struct SystemAppearanceModifier: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
+    let themeViewModel: ThemeViewModel
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: colorScheme, initial: true) { _, newValue in
+                themeViewModel.updateSystemColorScheme(newValue)
+            }
+    }
+}

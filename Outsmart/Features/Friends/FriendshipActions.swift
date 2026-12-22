@@ -21,8 +21,9 @@ enum FriendshipActionStyle {
 }
 
 struct FriendshipActions: View {
-    
     @Environment(AuthViewModel.self) private var auth
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
     @State private var isProcessing = false
     @State private var showFriendMenu = false
 
@@ -30,6 +31,10 @@ struct FriendshipActions: View {
     let friendshipViewModel: FriendshipViewModel
     var style: FriendshipActionStyle = .compact
     var onUnfriend: (PublicProfile) -> Void
+
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
 
     // Determine the current friendship status.
     private var status: FriendshipStatus {
@@ -49,54 +54,52 @@ struct FriendshipActions: View {
             if isProcessing {
                 if style == .fullWidth {
                     ProgressView()
-                        .tint(.white)
+                        .tint(theme.buttonText)
                         .frame(maxWidth: .infinity)
                         .frame(height: 45)
-                        .background(AppColors.darkRed)
+                        .background(theme.primary)
                         .cornerRadius(10)
                 } else {
                     ProgressView()
-                        .tint(AppColors.darkRed)
+                        .tint(theme.text)
                         .frame(width: 30, height: 30)
                 }
             } else {
                 switch status {
 
                 // MARK: - Add Friend
-
                 case .notFriends:
                     Button {
                         sendRequest()
                     } label: {
                         if style == .fullWidth {
-                            fullWidthLabel(title: "Add Friend", color: AppColors.darkRed)
+                            fullWidthLabel(title: "Add Friend")
                         } else {
                             Image(systemName: "person.badge.plus")
                                 .font(.system(size: 22))
-                                .foregroundStyle(AppColors.darkRed)
+                                .foregroundStyle(theme.text)
                                 .frame(width: 44, height: 44)
                                 .contentShape(Rectangle())
                         }
                     }
 
                 // MARK: - Cancel Request
-
                 case .outgoingRequest:
                     Button {
                         cancelRequest()
                     } label: {
                         if style == .fullWidth {
-                            fullWidthLabel(title: "Cancel Request", color: AppColors.darkRed, outlined: true)
+                            fullWidthLabel(title: "Cancel Request", outlined: true)
                         } else {
                             Text("Cancel Request")
                                 .font(.system(size: 12))
                                 .fontWeight(.medium)
-                                .foregroundStyle(AppColors.darkRed)
+                                .foregroundStyle(theme.text)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 8)
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 8)
-                                        .stroke(AppColors.darkRed, lineWidth: 1)
+                                        .stroke(theme.border, lineWidth: 1)
                                 )
                                 .fixedSize()
                                 .padding(2)
@@ -104,37 +107,37 @@ struct FriendshipActions: View {
                     }
 
                 // MARK: - Accept and Decline Request
-
                 case .incomingRequest:
                     HStack(spacing: style == .compact ? 8 : 15) {
                         Button {
                             acceptRequest()
                         } label: {
                             if style == .fullWidth {
-                                fullWidthLabel(title: "Accept", color: AppColors.darkRed)
+                                fullWidthLabel(title: "Accept")
                             } else {
                                 Image(systemName: "checkmark")
                                     .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(theme.buttonText)
                                     .frame(width: 36, height: 36)
-                                    .background(AppColors.darkRed)
+                                    .background(theme.primary)
                                     .clipShape(Circle())
                                     .padding(2)
                             }
                         }
+
                         Button {
                             declineRequest()
                         } label: {
                             if style == .fullWidth {
-                                fullWidthLabel(title: "Decline", color: AppColors.darkRed, outlined: true)
+                                fullWidthLabel(title: "Decline", outlined: true)
                             } else {
                                 Image(systemName: "xmark")
                                     .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(AppColors.darkRed)
+                                    .foregroundStyle(theme.text)
                                     .frame(width: 36, height: 36)
                                     .overlay(
                                         Circle()
-                                            .stroke(AppColors.darkRed, lineWidth: 1)
+                                            .stroke(theme.border, lineWidth: 1)
                                     )
                                     .padding(2)
                             }
@@ -142,13 +145,12 @@ struct FriendshipActions: View {
                     }
 
                 // MARK: - Remove Friend
-
                 case .friends:
                     if style == .fullWidth {
                         Button {
                             removeFriend()
                         } label: {
-                            fullWidthLabel(title: "Unfriend", color: AppColors.darkRed, outlined: true)
+                            fullWidthLabel(title: "Unfriend", outlined: true)
                         }
                     } else {
                         Button {
@@ -156,7 +158,7 @@ struct FriendshipActions: View {
                         } label: {
                             Image(systemName: "ellipsis")
                                 .font(.system(size: 22))
-                                .foregroundStyle(AppColors.darkRed)
+                                .foregroundStyle(theme.text)
                                 .frame(width: 44, height: 44)
                                 .contentShape(Rectangle())
                         }
@@ -169,13 +171,14 @@ struct FriendshipActions: View {
                                     HStack(spacing: 10) {
                                         Image(systemName: "person.badge.minus")
                                             .font(.system(size: 18))
+
                                         Text("Remove Friend")
                                             .font(.system(size: 15))
                                             .fontWeight(.medium)
                                     }
-                                    .foregroundStyle(AppColors.darkRed)
+                                    .foregroundStyle(theme.text)
                                     .padding(15)
-                                    .background(.white)
+                                    .background(theme == .light ? Color.white : theme.surface)
                                     .cornerRadius(10)
                                     .shadow(color: .black.opacity(0.1), radius: 5)
                                     .fixedSize()
@@ -187,31 +190,29 @@ struct FriendshipActions: View {
                         .zIndex(showFriendMenu ? 1 : 0)
                     }
                 }
-                }
-                }
-                .buttonStyle(.plain)
-                .disabled(isProcessing || friendshipViewModel.isLoading)
-                }
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(isProcessing || friendshipViewModel.isLoading)
+    }
 
     // MARK: - Full Width Button Design
-
-    private func fullWidthLabel(title: String, color: Color, outlined: Bool = false) -> some View {
+    private func fullWidthLabel(title: String, outlined: Bool = false) -> some View {
         Text(title)
             .font(.system(size: 16))
             .fontWeight(.semibold)
-            .foregroundStyle(outlined ? color : .white)
+            .foregroundStyle(outlined ? theme.text : theme.buttonText)
             .frame(maxWidth: .infinity)
             .frame(height: 45)
-            .background(outlined ? Color.clear : color)
+            .background(outlined ? Color.clear : theme.primary)
             .cornerRadius(10)
             .overlay(
                 RoundedRectangle(cornerRadius: 10)
-                    .stroke(color, lineWidth: outlined ? 1 : 0)
+                    .stroke(theme.border, lineWidth: outlined ? 1 : 0)
             )
     }
 
     // MARK: - Send Friend Request
-
     private func sendRequest() {
         guard let currentPlayer = auth.player else { return }
 
@@ -227,7 +228,6 @@ struct FriendshipActions: View {
     }
 
     // MARK: - Cancel Friend Request
-
     private func cancelRequest() {
         guard let currentPlayer = auth.player else { return }
 
@@ -247,7 +247,6 @@ struct FriendshipActions: View {
     }
 
     // MARK: - Accept Friend Request
-
     private func acceptRequest() {
         guard let request = friendshipViewModel.incomingRequests.first(where: { $0.senderID == player.id }) else {
             return
@@ -265,7 +264,6 @@ struct FriendshipActions: View {
     }
 
     // MARK: - Decline Friend Request
-
     private func declineRequest() {
         guard let currentPlayer = auth.player else { return }
 
@@ -285,7 +283,6 @@ struct FriendshipActions: View {
     }
 
     // MARK: - Remove Friend
-
     private func removeFriend() {
         onUnfriend(player)
     }

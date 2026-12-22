@@ -8,8 +8,13 @@
 import SwiftUI
 
 struct PlayerRow: View {
+    @Environment(ThemeViewModel.self) private var themeViewModel
 
     let player: PublicProfile
+
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -23,11 +28,11 @@ struct PlayerRow: View {
                 Text("\(player.firstName) \(player.lastName)")
                     .font(.system(size: 16))
                     .fontWeight(.bold)
-                    .foregroundStyle(.black)
+                    .foregroundStyle(theme.bodyText)
 
                 Text("@\(player.username)")
                     .font(.system(size: 14))
-                    .foregroundStyle(.gray)
+                    .foregroundStyle(theme.secondaryText)
             }
 
             Spacer()
@@ -36,9 +41,12 @@ struct PlayerRow: View {
 }
 
 #Preview {
+    @Previewable @State var themeViewModel = ThemeViewModel()
+
     let player = Player(id: "test123", username: "sara123", firstName: "Sara", lastName: "Ahmed", email: "sara@example.com", profileImage: "avatar_01", bio: "I love quizzes!")
 
     PlayerRow(player: PublicProfile(player: player))
         .padding()
-        .background(AppColors.lightBeige)
+        .background(themeViewModel.selectedTheme.background)
+        .environment(themeViewModel)
 }

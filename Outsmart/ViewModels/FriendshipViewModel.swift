@@ -461,17 +461,10 @@ class FriendshipViewModel {
             hasLoadedFriendshipData = true
 
         } catch {
-
-            guard !Task.isCancelled else {
-                return
-            }
-
+            guard !Task.isCancelled else { return }
+            print("FRIENDSHIP ERROR:", String(reflecting: error))
             errorMessage = error.localizedDescription
-
-            triggerToast(
-                message: errorMessage,
-                isSuccess: false
-            )
+            triggerToast(message: errorMessage, isSuccess: false)
         }
     }
 

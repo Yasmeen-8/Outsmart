@@ -103,6 +103,7 @@ struct DeleteAccountView: View {
             }
             
         }
+        .hideCustomTabBar()
         .onAppear {
             auth.errorMessage = ""
         }
@@ -115,4 +116,5 @@ struct DeleteAccountView: View {
 #Preview {
     DeleteAccountView()
         .environment(AuthViewModel())
+        .environment(TabBarViewModel())
 }
