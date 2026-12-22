@@ -8,138 +8,155 @@
 import SwiftUI
 
 struct HomePage: View {
-    
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
+    private var theme: AppTheme {
+        themeViewModel.selectedTheme
+    }
+
     private let columns = [
-            GridItem(.flexible(), spacing: 16),
-            GridItem(.flexible(), spacing: 16)
-        ]
-    
+        GridItem(.flexible(), spacing: 16),
+        GridItem(.flexible(), spacing: 16)
+    ]
+
     let UserName: String
-    
+
     var body: some View {
-        
-        ZStack{
-            
-            AppColors.lightBeige
+        ZStack {
+            theme.background
                 .ignoresSafeArea()
-            
-            
-            VStack{
+
+            VStack {
                 Image(systemName: "questionmark.circle")
                     .resizable()
                     .scaledToFit()
+                    .foregroundStyle(theme.text)
                     .frame(width: 40, height: 40)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.trailing, 30)
                     .padding(.bottom, -20)
-                
+
                 Text("Welcome, " + UserName)
                     .font(.title)
                     .fontWeight(.bold)
+                    .foregroundStyle(theme.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 30)
-            }.padding(.top, 20)
-                .frame(maxHeight: .infinity, alignment: .top)
-            
-            
-            LazyVGrid(columns: columns, spacing: 16){
-                Button(){
-                    //Take to the page that the play now button should take to
+            }
+            .padding(.top, 20)
+            .frame(maxHeight: .infinity, alignment: .top)
+
+            LazyVGrid(columns: columns, spacing: 16) {
+                // PLAY NOW
+                Button {
+                    // Take to the Play Now page
                 } label: {
-                    VStack{
+                    VStack {
                         Text("⚡")
                             .font(.title)
+
                         Text("Play Now")
                             .font(.headline)
                     }
                 }
-                .buttonStyle(PlayButtonStyle(backgroundColor: AppColors.lightBlue))
-                
+                .buttonStyle(PlayButtonStyle(backgroundColor: theme.gameButtonBlue))
+
                 // PLAY SOLO
-                Button(){
-                    //Take to the page that the play solo button should take to
+                Button {
+                    // Take to the Play Solo page
                 } label: {
-                    VStack{
+                    VStack {
                         Text("🎮")
                             .font(.title)
+
                         Text("Play Solo")
                             .font(.headline)
                     }
                 }
-                .buttonStyle(PlayButtonStyle(backgroundColor: AppColors.lightRed))
-                
+                .buttonStyle(PlayButtonStyle(backgroundColor: theme.gameButtonRed))
+
                 // PLAY A PRIVATE GAME
-                Button(){
-                    //Take to the page that the play now button should take to
+                Button {
+                    // Take to the Private Game page
                 } label: {
-                    VStack{
+                    VStack {
                         Text("👥")
                             .font(.title)
+
                         Text("Private Game")
                             .font(.headline)
                     }
                 }
-                .buttonStyle(PlayButtonStyle(backgroundColor: AppColors.lightRed))
-                
+                .buttonStyle(PlayButtonStyle(backgroundColor: theme.gameButtonRed))
+
                 // PLAY A RANDOM GAME
-                Button(){
-                    //Take to the page that the play now button should take to
+                Button {
+                    // Take to the Random Game page
                 } label: {
-                    VStack{
+                    VStack {
                         Text("🎲")
                             .font(.title)
+
                         Text("Join a random Game")
                             .font(.headline)
                     }
                 }
-                .buttonStyle(PlayButtonStyle(backgroundColor: AppColors.lightBlue))
-                
-                
-                //TOURNAMENTS
-                Button(){
-                    //Take to the page that the play now button should take to
+                .buttonStyle(PlayButtonStyle(backgroundColor: theme.gameButtonBlue))
+
+                // TOURNAMENTS
+                Button {
+                    // Take to the Tournaments page
                 } label: {
-                    VStack{
+                    VStack {
                         Text("🏅")
                             .font(.title)
+
                         Text("Tournaments")
                             .font(.headline)
                     }
                 }
-                .buttonStyle(PlayButtonStyle(backgroundColor: AppColors.lightBlue))
-                
-                
-                
-                
+                .buttonStyle(PlayButtonStyle(backgroundColor: theme.gameButtonBlue))
+
                 // CREATE A QUIZ
-                Button(){
-                    //Take to the page that the play now button should take to
+                Button {
+                    // Take to the Create Quiz page
                 } label: {
-                    VStack{
+                    VStack {
                         Text("📚")
                             .font(.title)
+
                         Text("Create a Quiz")
                             .font(.headline)
                     }
                 }
-                .buttonStyle(PlayButtonStyle(backgroundColor: AppColors.lightRed))
-            }.padding()
+                .buttonStyle(PlayButtonStyle(backgroundColor: theme.gameButtonRed))
+            }
+            .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }// END OF Z STACK
-            
-    }// END OF BODY  VIEW
-}// END OF VIEW
+        }
+        .tint(theme.text)
+    }
+}
+
+// MARK: - Play Button Style
+
 struct PlayButtonStyle: ButtonStyle {
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
+    private var theme: AppTheme {
+        themeViewModel.selectedTheme
+    }
+
     var backgroundColor: Color = .blue
-    var borderColor: Color = .white
+    var borderColor: Color? = nil
     var textSize: CGFloat = 10
-    
+
     @ScaledMetric(relativeTo: .body) private var innerPadding: CGFloat = 12
-    
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: textSize, weight: .semibold))
-            .foregroundStyle(.black)
+            .foregroundStyle(theme.gameButtonText)
             .multilineTextAlignment(.center)
             .padding(8)
             .frame(maxWidth: .infinity, minHeight: 110, maxHeight: .infinity)
@@ -147,16 +164,15 @@ struct PlayButtonStyle: ButtonStyle {
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
-                    .stroke(borderColor, lineWidth: 2)
-            )//Animation
+                    .stroke(borderColor ?? theme.gameButtonBorder, lineWidth: 2)
+            )
             .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
             .opacity(configuration.isPressed ? 0.9 : 1.0)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }
 
-
-
 #Preview {
     HomePage(UserName: "Test")
+        .environment(ThemeViewModel())
 }

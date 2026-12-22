@@ -33,6 +33,7 @@ struct AppearanceView: View {
                                 HStack(spacing: 15) {
                                     Image(systemName: preference.icon)
                                         .font(.system(size: 22))
+                                        .foregroundStyle(preference.iconColor)
                                         .frame(width: 30)
 
                                     Text(preference.rawValue)
