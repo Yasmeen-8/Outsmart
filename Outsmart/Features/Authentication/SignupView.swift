@@ -9,10 +9,11 @@ import SwiftUI
 
 struct SignupView: View {
     @Environment(\.dismiss) private var dismiss
-    
     @Environment(AuthViewModel.self) private var auth
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
     @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
-    
+
     @State private var selectedImage = ""
     @State private var firstName = ""
     @State private var lastName = ""
@@ -22,27 +23,28 @@ struct SignupView: View {
     @State private var password = ""
     @State private var confirmPassword = ""
     @State private var showValidation = false
-    
-    private let profileImages = ProfilePictures.starter
-    
-    var body: some View {
 
+    private let profileImages = ProfilePictures.starter
+
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
+
+    var body: some View {
         ZStack {
-            AppColors.lightBeige
+            theme.background
                 .ignoresSafeArea()
 
             ScrollView {
-                
                 VStack(alignment: .leading, spacing: 20) {
-
                     Text("Create an account")
                         .font(.system(size: 28))
                         .fontWeight(.bold)
-                        .foregroundStyle(AppColors.darkRed)
+                        .foregroundStyle(theme.text)
 
                     Text("Choose a profile picture")
                         .font(.system(size: 20))
-                        .foregroundStyle(AppColors.darkRed)
+                        .foregroundStyle(theme.text)
 
                     // Profile picture selection
                     HStack(spacing: 20) {
@@ -57,120 +59,63 @@ struct SignupView: View {
                                     .clipShape(Circle())
                                     .overlay {
                                         Circle()
-                                            .strokeBorder(
-                                                selectedImage == image
-                                                ? AppColors.darkRed : Color.black,
-                                                lineWidth: 3
-                                            )
+                                            .strokeBorder(selectedImage == image ? theme.text : theme.bodyText, lineWidth: 3)
                                     }
                             }
                         }
                     }
                     .buttonStyle(.plain)
                     .frame(maxWidth: .infinity)
-                    
+
                     if showValidation && selectedImage.isEmpty {
                         Text("Please select a profile picture.")
                             .font(.system(size: 15))
                             .foregroundStyle(.red)
                     }
-                    
-                    VStack(spacing: 16) {
 
+                    VStack(spacing: 16) {
                         // First name
-                        CustomTextField(
-                            title: "First Name",
-                            placeholder: "Enter your first name",
-                            text: $firstName,
-                            showValidation: showValidation
-                        )
+                        CustomTextField(title: "First Name", placeholder: "Enter your first name", text: $firstName, showValidation: showValidation)
 
                         // Last name
-                        CustomTextField(
-                            title: "Last Name",
-                            placeholder: "Enter your last name",
-                            text: $lastName,
-                            showValidation: showValidation
-                        )
+                        CustomTextField(title: "Last Name", placeholder: "Enter your last name", text: $lastName, showValidation: showValidation)
 
                         // Username
-                        CustomTextField(
-                            title: "Username",
-                            placeholder: "Enter your username",
-                            text: $username,
-                            showValidation: showValidation
-                        )
+                        CustomTextField(title: "Username", placeholder: "Enter your username", text: $username, showValidation: showValidation)
 
                         // Email
-                        CustomTextField(
-                            title: "Email",
-                            placeholder: "Enter your email",
-                            text: $email,
-                            showValidation: showValidation,
-                            errorMessage: showValidation && !isValidEmail()
-                                    ? "Please enter a valid email address."
-                                    : ""
-                        )
+                        CustomTextField(title: "Email", placeholder: "Enter your email", text: $email, showValidation: showValidation, errorMessage: showValidation && !isValidEmail() ? "Please enter a valid email address." : "")
 
                         // Bio
-                        CustomTextField(
-                            title: "Bio",
-                            placeholder: "Enter your bio",
-                            text: $bio,
-                            showValidation: showValidation
-                        )
+                        CustomTextField(title: "Bio", placeholder: "Enter your bio", text: $bio, showValidation: showValidation)
 
                         // Password
-                        CustomTextField(
-                            title: "Password",
-                            placeholder: "Enter your password",
-                            text: $password,
-                            isSecure: true,
-                            showValidation: showValidation,
-                            errorMessage: showValidation && !isValidPassword()
-                                ? "Password must be at least 6 characters."
-                                : ""
-                        )
+                        CustomTextField(title: "Password", placeholder: "Enter your password", text: $password, isSecure: true, showValidation: showValidation, errorMessage: showValidation && !isValidPassword() ? "Password must be at least 6 characters." : "")
 
-                        CustomTextField(
-                            title: "Confirm Password",
-                            placeholder: "Confirm your password",
-                            text: $confirmPassword,
-                            isSecure: true,
-                            showValidation: showValidation,
-                            errorMessage: showValidation && !passwordsMatch()
-                                ? "Passwords do not match."
-                                : ""
-                        )
+                        // Confirm password
+                        CustomTextField(title: "Confirm Password", placeholder: "Confirm your password", text: $confirmPassword, isSecure: true, showValidation: showValidation, errorMessage: showValidation && !passwordsMatch() ? "Passwords do not match." : "")
                     }
+
                     CustomButton(title: "SIGN UP") {
                         showValidation = true
 
                         if validateInputs() {
                             Task {
-                                await auth.signUp(
-                                    firstName: firstName,
-                                    lastName: lastName,
-                                    username: username,
-                                    email: email,
-                                    password: password,
-                                    profileImage: selectedImage,
-                                    bio: bio
-                                )
+                                await auth.signUp(firstName: firstName, lastName: lastName, username: username, email: email, password: password, profileImage: selectedImage, bio: bio)
                             }
                         }
                     }
                     .disabled(auth.isLoading)
                     .frame(maxWidth: .infinity)
-                    
-                    //loading
+
+                    // Loading
                     if auth.isLoading {
                         ProgressView()
-                            .tint(AppColors.darkRed)
+                            .tint(theme.text)
                             .frame(maxWidth: .infinity)
                     }
-                    
-                    //display firebase errors
+
+                    // Display Firebase errors
                     if !auth.errorMessage.isEmpty {
                         Text(auth.errorMessage)
                             .font(.system(size: 15))
@@ -181,10 +126,10 @@ struct SignupView: View {
                 .frame(maxWidth: 400)
                 .padding(.horizontal, 20)
                 .padding(.top, 30)
-                
+
                 HStack(spacing: 4) {
                     Text("Already have an account?")
-                        .foregroundStyle(AppColors.darkRed)
+                        .foregroundStyle(theme.text)
 
                     Button {
                         if hasSeenWelcome {
@@ -195,7 +140,7 @@ struct SignupView: View {
                     } label: {
                         Text("Log In")
                             .fontWeight(.bold)
-                            .foregroundStyle(AppColors.darkRed)
+                            .foregroundStyle(theme.text)
                     }
                 }
                 .font(.system(size: 13))
@@ -215,23 +160,18 @@ struct SignupView: View {
 
     private func isValidEmail() -> Bool {
         let emailPattern = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
-
-        return email.range(
-            of: emailPattern,
-            options: .regularExpression
-        ) != nil
+        return email.range(of: emailPattern, options: .regularExpression) != nil
     }
-    
+
     private func isValidPassword() -> Bool {
         return password.count >= 6
     }
-    
+
     private func passwordsMatch() -> Bool {
         return password == confirmPassword
     }
-    
+
     private func validateInputs() -> Bool {
-        
         if firstName.isEmpty ||
             lastName.isEmpty ||
             username.isEmpty ||
@@ -243,16 +183,15 @@ struct SignupView: View {
             !isValidEmail() ||
             !isValidPassword() ||
             !passwordsMatch() {
-            
             return false
         }
-        
+
         return true
     }
 }
 
-
-    #Preview {
-        SignupView()
-            .environment(AuthViewModel())
+#Preview {
+    SignupView()
+        .environment(AuthViewModel())
+        .environment(ThemeViewModel())
 }

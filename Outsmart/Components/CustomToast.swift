@@ -8,10 +8,9 @@
 import SwiftUI
 
 struct CustomToast: View {
-
     let message: String
     var icon: String = "checkmark.circle.fill"
-    var textColor: Color = .white
+    var textColor: Color = .black
     var backgroundColor: Color = AppColors.lightBlue
 
     var body: some View {

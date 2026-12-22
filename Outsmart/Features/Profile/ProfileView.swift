@@ -1,44 +1,41 @@
 import SwiftUI
 
 struct ProfileView: View {
-
     @Environment(AuthViewModel.self) private var auth
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
     @State private var showSuccessToast = false
 
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
+
     var body: some View {
-
         NavigationStack {
-
             ZStack {
-
-                AppColors.lightBeige
+                theme.background
                     .ignoresSafeArea()
 
                 VStack(spacing: 13) {
-
                     // Settings Icon
                     NavigationLink {
                         SettingsView()
                     } label: {
                         Image(systemName: "gearshape")
                             .font(.system(size: 34))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(theme.text)
                     }
                     .frame(maxWidth: .infinity, alignment: .trailing)
 
                     if let player = auth.player {
-
-                        //Name
-
+                        // Name
                         Text(player.firstName)
                             .font(.system(size: 32))
                             .fontWeight(.bold)
-                            .foregroundStyle(.black)
+                            .foregroundStyle(theme.bodyText)
 
                         // Profile Picture & Edit
-
                         ZStack(alignment: .bottomTrailing) {
-
                             Image(player.profileImage)
                                 .resizable()
                                 .scaledToFill()
@@ -50,35 +47,30 @@ struct ProfileView: View {
                             } label: {
                                 Image(systemName: "square.and.pencil")
                                     .font(.system(size: 28))
-                                    .foregroundStyle(.black)
+                                    .foregroundStyle(theme.text)
                                     .padding(6)
-                                    .background(AppColors.lightBeige)
+                                    .background(theme.background)
                                     .clipShape(Circle())
                             }
                             .offset(x: 5, y: -15)
                         }
 
                         // Username
-
                         Text("@\(player.username)")
                             .font(.system(size: 22))
                             .fontWeight(.semibold)
-                            .foregroundStyle(.black)
+                            .foregroundStyle(theme.bodyText)
 
                         // Bio
-
                         Text(player.bio)
                             .font(.system(size: 20))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(theme.bodyText)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 20)
 
                         // Level and XP
-
                         VStack(spacing: 10) {
-
                             HStack {
-
                                 Text("Level 0")
 
                                 Spacer()
@@ -87,7 +79,7 @@ struct ProfileView: View {
                             }
                             .font(.system(size: 17))
                             .fontWeight(.semibold)
-                            .foregroundStyle(.black)
+                            .foregroundStyle(theme.bodyText)
 
                             ProgressView(value: 50, total: 100)
                                 .tint(AppColors.lightBlue)
@@ -95,13 +87,11 @@ struct ProfileView: View {
                         }
 
                         // Badges
-
                         VStack(alignment: .leading, spacing: 12) {
-
                             Text("Badges")
                                 .font(.system(size: 25))
                                 .fontWeight(.bold)
-                                .foregroundStyle(AppColors.darkRed)
+                                .foregroundStyle(theme.text)
 
                             HStack(spacing: 30) {
                                 Image(systemName: "medal.fill")
@@ -109,15 +99,14 @@ struct ProfileView: View {
                                 Image(systemName: "medal.fill")
                             }
                             .font(.system(size: 40))
-                            .foregroundStyle(.gray)
+                            .foregroundStyle(theme.secondaryText)
                             .frame(maxWidth: .infinity)
                             .padding(18)
-                            .background(.white.opacity(0.5))
+                            .background(theme == .light ? Color.white.opacity(0.5) : theme.surface)
                             .cornerRadius(15)
                         }
-                        
-                        VStack(spacing: 5) {
 
+                        VStack(spacing: 5) {
                             NavigationLink {
                                 MyQuizzesView()
                             } label: {
@@ -129,7 +118,7 @@ struct ProfileView: View {
                             NavigationLink {
                                 HistoryView()
                             } label: {
-                                CustomRow(title: "History",icon: "clock.arrow.circlepath")
+                                CustomRow(title: "History", icon: "clock.arrow.circlepath")
                             }
 
                             Divider()
@@ -137,7 +126,7 @@ struct ProfileView: View {
                             NavigationLink {
                                 StatisticsView()
                             } label: {
-                                CustomRow(title: "Statistics",icon: "chart.bar")
+                                CustomRow(title: "Statistics", icon: "chart.bar")
                             }
                         }
                     }
@@ -162,23 +151,17 @@ struct ProfileView: View {
                 }
             }
         }
+        .tint(theme.text)
     }
 }
 
 #Preview {
-
     let auth = AuthViewModel()
 
-    auth.player = Player(
-        id: "test123",
-        username: "Zahraa123",
-        firstName: "Zahraa",
-        lastName: "Ahmed",
-        email: "test@example.com",
-        profileImage: "avatar_01",
-        bio: "I love quizzes!"
-    )
+    auth.player = Player(id: "test123", username: "Zahraa123", firstName: "Zahraa", lastName: "Ahmed", email: "test@example.com", profileImage: "avatar_01", bio: "I love quizzes!")
 
     return ProfileView()
         .environment(auth)
+        .environment(ThemeViewModel())
+        .environment(TabBarViewModel())
 }

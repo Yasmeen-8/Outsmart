@@ -1,34 +1,48 @@
 import SwiftUI
+import FirebaseCore
 
 struct HomeScreenView: View {
-    
+    @Environment(NotificationViewModel.self) private var notificationViewModel
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
+    @State private var tabBarViewModel = TabBarViewModel()
+    @State private var selectedTab: HomeTab = .home
+
     let username: String
-    
+
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
+
     var body: some View {
-        TabView{
+        TabView(selection: $selectedTab) {
             HomePage(UserName: username)
-                .tabItem(){
-                    Label("Home",
-                systemImage:"house")
-                }
+                .toolbar(.hidden, for: .tabBar)
+                .tag(HomeTab.home)
+
             achivements()
-                .tabItem(){
-                    Label("Achivements", systemImage: "trophy")
-                }
+                .toolbar(.hidden, for: .tabBar)
+                .tag(HomeTab.achievements)
+
             FriendsView()
-                .tabItem(){
-                    Label("Friends", systemImage: "person.3.fill")
-                }
-            Notifications()
-                .tabItem(){
-                    Label("Notifications",
-                    systemImage: "bell.fill")
-                }
+                .toolbar(.hidden, for: .tabBar)
+                .tag(HomeTab.friends)
+
+            NotificationsView(notificationViewModel: notificationViewModel)
+                .toolbar(.hidden, for: .tabBar)
+                .tag(HomeTab.notifications)
+
             ProfileView()
-                .tabItem(){
-                    Label("Profile", systemImage: "person.crop.circle.fill")
-                }
+                .toolbar(.hidden, for: .tabBar)
+                .tag(HomeTab.profile)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !tabBarViewModel.isHidden {
+                CustomTabBar(selectedTab: $selectedTab, unreadCount: notificationViewModel.unreadCount)
+            }
+        }
+        .background(theme.background.ignoresSafeArea())
+        .environment(tabBarViewModel)
     }
 }//End of the Home screen View
 
@@ -118,5 +132,12 @@ struct GetStartedView: View{
 
 
 #Preview {
-    HomeScreenView(username: "Test Player")
+    if FirebaseApp.app() == nil {
+        FirebaseApp.configure()
+    }
+
+    return HomeScreenView(username: "Test Player")
+        .environment(AuthViewModel())
+        .environment(NotificationViewModel())
+        .environment(ThemeViewModel())
 }

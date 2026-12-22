@@ -8,42 +8,45 @@
 import SwiftUI
 
 struct ChangeEmailView: View {
-
     @Environment(AuthViewModel.self) private var auth
+    @Environment(ThemeViewModel.self) private var themeViewModel
 
     @State private var newEmail = ""
     @State private var currentPassword = ""
     @State private var newEmailError = ""
     @State private var currentPasswordError = ""
+
     @State private var showValidation = false
     @State private var showPopup = false
     @State private var showSuccessToast = false
 
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
+
     var body: some View {
         ZStack {
-            AppColors.lightBeige
+            theme.background
                 .ignoresSafeArea()
 
             VStack(spacing: 25) {
-
                 Text("Change Email")
                     .font(.system(size: 30))
                     .fontWeight(.bold)
-                    .foregroundStyle(.black)
+                    .foregroundStyle(theme.text)
 
                 // Input fields
                 VStack(spacing: 16) {
-
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Current Email")
                             .fontWeight(.medium)
-                            .foregroundStyle(.black)
+                            .foregroundStyle(theme.text)
 
                         Text(auth.player?.email ?? "")
-                            .foregroundStyle(.gray)
+                            .foregroundStyle(theme.secondaryText)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding()
-                            .background(Color.gray.opacity(0.1))
+                            .background(theme == .light ? Color.gray.opacity(0.1) : theme.surface)
                             .cornerRadius(10)
                     }
 
@@ -53,7 +56,7 @@ struct ChangeEmailView: View {
 
                     Text("A verification link will be sent to your new email address.")
                         .font(.system(size: 14))
-                        .foregroundStyle(.gray)
+                        .foregroundStyle(theme.secondaryText)
                         .multilineTextAlignment(.center)
                 }
 
@@ -94,7 +97,6 @@ struct ChangeEmailView: View {
 
             // Confirmation popup
             if showPopup {
-
                 CustomPopup(
                     title: "Change Email?",
                     message: "Are you sure you want to change your email address? You will need to verify your new email.",
@@ -128,6 +130,8 @@ struct ChangeEmailView: View {
                 CustomLoadingView(isFullScreen: true)
             }
         }
+        .tint(theme.text)
+        .hideCustomTabBar()
         .onAppear {
             auth.errorMessage = ""
         }
@@ -146,6 +150,7 @@ struct ChangeEmailView: View {
                             try await Task.sleep(for: .seconds(3))
                             showSuccessToast = false
                         } catch {
+                            // Timer cancelled
                         }
                     }
             }
@@ -173,4 +178,6 @@ struct ChangeEmailView: View {
 #Preview {
     ChangeEmailView()
         .environment(AuthViewModel())
+        .environment(TabBarViewModel())
+        .environment(ThemeViewModel())
 }
