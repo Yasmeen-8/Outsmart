@@ -9,6 +9,10 @@ import SwiftUI
 
 struct AdminHome: View {
     
+    //  Connecting AdminQuizzes with AdminHome
+    
+    @State private var showQuizzes = false
+    
     //   Functions
     
     //   Creates a statistics card with *temporary values*
@@ -117,7 +121,7 @@ struct AdminHome: View {
       }
 
       private func openQuizzes() {
-          // Open Quizzes page later
+          showQuizzes = true
       }
 
       private func openReports() {
@@ -253,6 +257,10 @@ struct AdminHome: View {
         
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppColors.lightBeige.ignoresSafeArea())
+        
+        .fullScreenCover(isPresented: $showQuizzes){
+            AdminQuizzes()
+        }
     }
 }
 

@@ -59,7 +59,7 @@ struct OutsmartApp: App {
                 } else if !hasSeenWelcome {
                     AppLaunchView()
                 } else if auth.userID != nil, auth.admin != nil {
-                    AdminDashboardView()
+                    AdminHome()
                 } else if auth.userID != nil, let player = auth.player {
                     // Restore when onboarding is completed
                     // if hasSeenOnboarding {
