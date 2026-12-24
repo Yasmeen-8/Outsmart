@@ -3,7 +3,7 @@
 //  CreatingAQuiz.swift
 //  Outsmart
 //
-//  Created by Zaherah Kadhem BP-36-201-16 on 01/12/2026.
+//  Created by Zaherah Kadhem on BP-36-201-16 on 01/12/2026.
 //
 
 import SwiftUI
