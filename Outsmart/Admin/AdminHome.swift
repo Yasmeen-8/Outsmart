@@ -13,6 +13,8 @@ struct AdminHome: View {
     
     @State private var showQuizzes = false
     
+    @State private var showQuizRequests = false
+    
     //   Functions
     
     //   Creates a statistics card with *temporary values*
@@ -113,7 +115,7 @@ struct AdminHome: View {
       }
 
       private func openQuizRequests() {
-          // Open Quiz Requests page later
+          showQuizRequests = true
       }
 
       private func openCategories() {
@@ -260,6 +262,10 @@ struct AdminHome: View {
         
         .fullScreenCover(isPresented: $showQuizzes){
             AdminQuizzes()
+        }
+        
+        .fullScreenCover(isPresented: $showQuizRequests) {
+            AdminQuizRequests()
         }
     }
 }
