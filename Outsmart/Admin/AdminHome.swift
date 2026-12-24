@@ -119,7 +119,7 @@ struct AdminHome: View {
       }
 
       private func openCategories() {
-          // Open Categories page later
+          
       }
 
       private func openQuizzes() {
