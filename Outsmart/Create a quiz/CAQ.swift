@@ -10,7 +10,7 @@ import SwiftUI
 
 // Question Types
 
-enum QuestionType {
+enum QuestionType: String, Codable {
 case mcq
 case input
 case maq
@@ -18,7 +18,7 @@ case maq
 
 // Question Structure
 
-struct QuizQuestion: Identifiable {
+struct QuizQuestion: Identifiable, Codable {
 var id = UUID()
 
 var type: QuestionType
