@@ -99,7 +99,7 @@ struct LoginView: View {
 
                 // Loading overlay
                 if auth.isLoading {
-                    CustomLoadingView(isFullScreen: true)
+                    FactLoadingView()
                 }
             }
         }

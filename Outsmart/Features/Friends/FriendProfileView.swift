@@ -34,7 +34,7 @@ struct FriendProfileView: View {
 
             ScrollView {
                 VStack(spacing: 13) {
-                    // MARK: - Player Name
+
                     if canViewProfile {
                         Text(player.firstName)
                             .font(.system(size: 32))
@@ -42,20 +42,18 @@ struct FriendProfileView: View {
                             .foregroundStyle(theme.bodyText)
                     }
 
-                    // MARK: - Profile Image
                     Image(player.profileImage)
                         .resizable()
                         .scaledToFill()
                         .frame(width: 160, height: 160)
                         .clipShape(Circle())
 
-                    // MARK: - Username
                     Text("@\(player.username)")
                         .font(.system(size: 22))
                         .fontWeight(.semibold)
                         .foregroundStyle(theme.bodyText)
 
-                    // MARK: - Level
+
                     Text("Level \(player.level)")
                         .font(.system(size: 16))
                         .fontWeight(.semibold)
@@ -65,7 +63,7 @@ struct FriendProfileView: View {
                         .background(theme.primary)
                         .clipShape(Capsule())
 
-                    // MARK: - Bio
+
                     if canViewProfile {
                         Text(player.bio)
                             .font(.system(size: 20))
@@ -74,12 +72,32 @@ struct FriendProfileView: View {
                             .padding(.horizontal, 20)
                     }
 
-                    // MARK: - Friendship Actions
-                    FriendshipActions(player: player, friendshipViewModel: friendshipViewModel, style: .fullWidth, onUnfriend: onUnfriend)
-                        .padding(.vertical, 10)
+                    VStack(spacing: 10) {
+                        if friendshipViewModel.isFriend(playerID: player.id) {
+                            NavigationLink {
+                                ChatView(friend: player, friendshipViewModel: friendshipViewModel)
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "bubble.left.fill")
+
+                                    Text("Message")
+                                }
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(theme.buttonText)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(theme.primary)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        FriendshipActions(player: player, friendshipViewModel: friendshipViewModel, style: .fullWidth, onUnfriend: onUnfriend)
+                    }
+                    .padding(.vertical, 10)
 
                     if canViewProfile {
-                        // MARK: - Badges
+
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Badges")
                                 .font(.system(size: 25))
@@ -99,14 +117,14 @@ struct FriendProfileView: View {
                             .cornerRadius(15)
                         }
 
-                        // MARK: - Published Quizzes
+
                         Button {
                             // TODO: Display the player's published quizzes.
                         } label: {
                             CustomRow(title: "Quizzes", icon: "list.bullet.clipboard")
                         }
                     } else {
-                        // MARK: - Private Account
+
                         VStack(spacing: 15) {
                             Divider()
 
