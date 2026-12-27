@@ -15,6 +15,10 @@ struct AdminHome: View {
     
     @State private var showQuizRequests = false
     
+    @State private var showCategoriesPage = false
+    
+    @State private var showUsersPage = false
+    
     //   Functions
     
     //   Creates a statistics card with *temporary values*
@@ -119,6 +123,7 @@ struct AdminHome: View {
       }
 
       private func openCategories() {
+          showCategoriesPage = true
           
       }
 
@@ -131,7 +136,7 @@ struct AdminHome: View {
       }
 
       private func openUsers() {
-          // Open Users page later
+          showUsersPage = true
       }
 
       private func logout() {
@@ -140,6 +145,7 @@ struct AdminHome: View {
     
     var body: some View {
         
+        NavigationStack {
         ScrollView(showsIndicators: false){
             
             VStack(spacing: 25){
@@ -267,9 +273,20 @@ struct AdminHome: View {
         .fullScreenCover(isPresented: $showQuizRequests) {
             AdminQuizRequests()
         }
+        
+        //   Categories and Users are pushed so they get a back button
+        .navigationDestination(isPresented: $showCategoriesPage) {
+            AdminCategory()
+        }
+        
+        .navigationDestination(isPresented: $showUsersPage) {
+            AdminUsers()
+        }
+        }
     }
 }
 
 #Preview {
     AdminHome()
+        .environment(ThemeViewModel())
 }

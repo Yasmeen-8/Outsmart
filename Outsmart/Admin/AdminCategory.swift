@@ -4,7 +4,6 @@ import UIKit
 import Observation
 import FirebaseFirestore
 
-// MARK: - Models
 
 // A quiz category stored in the "Categories" collection
 struct QuizCategory: Identifiable, Equatable {
@@ -21,7 +20,6 @@ struct SuggestedCategory: Identifiable, Equatable {
     var username: String
 }
 
-// MARK: - Service
 
 class CategoryService {
     private let db = Firestore.firestore()
@@ -122,7 +120,6 @@ class CategoryService {
     }
 }
 
-// MARK: - ViewModel
 
 @MainActor
 @Observable
@@ -136,7 +133,6 @@ class CategoryViewModel {
     var suggestions: [SuggestedCategory] = []
     var searchText = ""
     var isLoading = false
-    var errorMessage = ""
 
     // Categories filtered by the search bar text
     var filteredCategories: [QuizCategory] {
@@ -155,12 +151,8 @@ class CategoryViewModel {
                 guard let self = self else { return }
                 self.isLoading = false
 
-                switch result {
-                case .success(let categories):
+                if case .success(let categories) = result {
                     self.categories = categories
-                    self.errorMessage = ""
-                case .failure(let error):
-                    self.errorMessage = error.localizedDescription
                 }
             }
         }
@@ -174,12 +166,8 @@ class CategoryViewModel {
             Task { @MainActor in
                 guard let self = self else { return }
 
-                switch result {
-                case .success(let suggestions):
+                if case .success(let suggestions) = result {
                     self.suggestions = suggestions
-                    self.errorMessage = ""
-                case .failure(let error):
-                    self.errorMessage = error.localizedDescription
                 }
             }
         }
@@ -227,23 +215,20 @@ class CategoryViewModel {
         }
     }
 
-    // Runs a Firestore operation while tracking loading and error state
+    // Runs a Firestore operation while tracking loading state
     private func perform(_ operation: @escaping () async throws -> Void) async -> Bool {
         isLoading = true
         defer { isLoading = false }
 
         do {
             try await operation()
-            errorMessage = ""
             return true
         } catch {
-            errorMessage = error.localizedDescription
             return false
         }
     }
 }
 
-// MARK: - Categories Page
 
 struct AdminCategory: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
@@ -253,6 +238,8 @@ struct AdminCategory: View {
     @State private var editorState: CategoryEditorState?
     @State private var categoryToDelete: QuizCategory?
     @State private var showSuggestions = false
+    
+    @State private var showCategoriesPage = false
 
     private let columns = [
         GridItem(.flexible(), spacing: 20),
@@ -313,10 +300,6 @@ struct AdminCategory: View {
                     }
                     .padding(.horizontal, 25)
                     .padding(.bottom, 30)
-                }
-
-                if !viewModel.errorMessage.isEmpty {
-                    CustomToast(message: viewModel.errorMessage, icon: "exclamationmark.triangle.fill", backgroundColor: AppColors.pastelRed)
                 }
             }
 
@@ -381,7 +364,6 @@ struct CategoryEditorState: Identifiable {
     let category: QuizCategory?
 }
 
-// MARK: - Category Suggestions Page
 
 struct CategorySuggestionsView: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
@@ -422,10 +404,6 @@ struct CategorySuggestionsView: View {
                         .padding(.horizontal, 20)
                     }
                 }
-
-                if !viewModel.errorMessage.isEmpty {
-                    CustomToast(message: viewModel.errorMessage, icon: "exclamationmark.triangle.fill", backgroundColor: AppColors.pastelRed)
-                }
             }
 
             if viewModel.isLoading {
@@ -447,7 +425,6 @@ struct CategorySuggestionsView: View {
     }
 }
 
-// MARK: - Reusable Components
 
 // Back chevron used in the admin pages
 struct AdminBackButton: View {
