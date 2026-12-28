@@ -1,0 +1,179 @@
+//
+//  QuizService.swift
+//  Outsmart
+//
+//  Created by Zaherah Kadhem on BP-36-201-15 on 24/12/2026.
+//
+
+import Foundation
+import FirebaseFirestore
+import FirebaseAuth
+
+// Stores the information of a saved quiz
+struct AdminQuizItem: Identifiable, Codable {
+
+    var id = UUID().uuidString
+    var title: String
+    var category: String
+    var difficulty: String
+    var timerEnabled: Bool
+    var timerValue: Int
+    var questions: [QuizQuestion]
+
+    // Calculates the number of questions
+    var questionCount: Int {
+        questions.count
+    }
+}
+
+class QuizService {
+
+    private let db = Firestore.firestore()
+
+    // Saves a quiz to Firebase
+    func saveQuiz(quiz: AdminQuizItem) async throws {
+
+        let data = try Firestore.Encoder().encode(quiz)
+
+        try await db.collection("quizzes")
+            .document(quiz.id)
+            .setData(data)
+    }
+
+    // Retrieves all quizzes from Firebase
+    func getQuizzes() async throws -> [AdminQuizItem] {
+
+        let snapshot = try await db.collection("quizzes")
+            .getDocuments()
+
+        return try snapshot.documents.map { document in
+            try document.data(as: AdminQuizItem.self)
+        }
+    }
+
+    // Deletes a quiz from Firebase
+    func deleteQuiz(id: String) async throws {
+
+        try await db.collection("quizzes")
+            .document(id)
+            .delete()
+    }
+}
+
+// Quiz Request Structure
+
+struct QuizRequest: Identifiable, Codable {
+
+    var id: String
+    var quiz: AdminQuizItem
+    var playerID: String
+    var playerName: String
+    var submittedAt: Date
+    var status: String = "pending"
+}
+
+
+// Quiz Request Functions
+
+extension QuizService {
+
+    // Sends a player's quiz for admin approval
+    func submitQuizRequest(quiz: AdminQuizItem) async throws {
+
+        guard let userID = Auth.auth().currentUser?.uid else {
+            throw NSError(
+                domain: "QuizService",
+                code: 1,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Please log in before submitting a quiz."
+                ]
+            )
+        }
+
+        // Retrieves the player's existing profile
+        let player = try await UserService().getPlayer(userID: userID)
+
+        let request = QuizRequest(
+            id: quiz.id,
+            quiz: quiz,
+            playerID: userID,
+            playerName: "\(player.firstName) \(player.lastName)",
+            submittedAt: Date()
+        )
+
+        let data = try Firestore.Encoder().encode(request)
+
+        try await db.collection("quizRequests")
+            .document(request.id)
+            .setData(data)
+    }
+
+
+    // Retrieves only pending quiz requests
+    func getPendingRequests() async throws -> [QuizRequest] {
+
+        let snapshot = try await db.collection("quizRequests")
+            .whereField("status", isEqualTo: "pending")
+            .getDocuments()
+
+        let requests = try snapshot.documents.map { document in
+            try document.data(as: QuizRequest.self)
+        }
+
+        return requests.sorted {
+            $0.submittedAt > $1.submittedAt
+        }
+    }
+
+
+    // Approves and publishes a quiz
+    func approveRequest(request: QuizRequest) async throws {
+
+        let requestRef = db.collection("quizRequests")
+            .document(request.id)
+
+        let quizRef = db.collection("quizzes")
+            .document(request.id)
+
+        let snapshot = try await requestRef.getDocument(source: .server)
+
+        guard let data = snapshot.data(),
+              data["status"] as? String == "pending",
+              let quizData = data["quiz"] as? [String: Any] else {
+
+            throw NSError(
+                domain: "QuizService",
+                code: 2,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "This quiz request is no longer pending."
+                ]
+            )
+        }
+
+        let batch = db.batch()
+
+        // Publishes the original submitted quiz
+        batch.setData(quizData, forDocument: quizRef)
+
+        // Changes the request's status
+        batch.updateData(
+            ["status": "approved"],
+            forDocument: requestRef
+        )
+
+        try await batch.commit()
+    }
+
+
+    // Rejects a quiz without publishing it
+    func discardRequest(request: QuizRequest) async throws {
+
+        try await db.collection("quizRequests")
+            .document(request.id)
+            .updateData([
+                "status": "rejected"
+            ])
+    }
+}

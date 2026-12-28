@@ -3,12 +3,19 @@
 //  CreatingAQuiz.swift
 //  Outsmart
 //
-//  Created by Zaherah Kadhem BP-36-201-16 on 01/12/2026.
+//  Created by Zaherah Kadhem on BP-36-201-16 on 01/12/2026.
 //
 
 import SwiftUI
 
 struct CreatingAQuiz: View {
+    
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var isSubmitting = false
+    @State private var showSubmissionAlert = false
+    @State private var submissionMessage = ""
+    @State private var submissionSuccessful = false
     
     //  Variable that stores the corresponding data inputted or chosed by the user
     
@@ -32,9 +39,14 @@ struct CreatingAQuiz: View {
 
                     // HEADER
                     HStack {
-                        Image(systemName: "chevron.backward")
-                            .font(.system(size: 22, weight: .semibold))
-                            .padding(10)
+                        Button {
+                            dismiss()
+                        } label: {
+                            Image(systemName: "chevron.backward")
+                                .font(.system(size: 22, weight: .semibold))
+                                .foregroundStyle(.black)
+                                .padding(10)
+                        }
 
                         Spacer()
 
@@ -328,9 +340,12 @@ struct CreatingAQuiz: View {
                             }
 
                             Button {
-                                // Will add functionality later
+                                Task {
+                                    await sendForApproval()
+                                }
                             } label: {
-                                Text("Send for Approval")
+
+                                Text(isSubmitting ? "Sending..." : "Send for Approval")
                                     .font(.title3)
                                     .foregroundStyle(.white)
                                     .frame(maxWidth: .infinity)
@@ -338,6 +353,7 @@ struct CreatingAQuiz: View {
                                     .background(AppColors.darkRed)
                                     .clipShape(Capsule())
                             }
+                            .disabled(isSubmitting || submissionSuccessful)
                         }
 
                         Divider()
@@ -351,8 +367,27 @@ struct CreatingAQuiz: View {
         .sheet(isPresented: $showAIChatbot) {
             AIChatBot { newQuestion in
                 questions.append(contentsOf: newQuestion)
+                
+                
             }
+           
+            .alert(
+                submissionSuccessful ? "Quiz Submitted" : "Error",
+                isPresented: $showSubmissionAlert
+            ) {
+                Button("OK") {
+                    if submissionSuccessful {
+                        dismiss()
+                    }
+                }
+            } message: {
+                Text(submissionMessage)
+            }
+
+            
         }
+        
+        
     }
 
     
@@ -378,6 +413,119 @@ struct CreatingAQuiz: View {
         }
         
         return newQuestion
+    }
+    
+    // Sends the created quiz to the admin
+    @MainActor
+    private func sendForApproval() async {
+
+        guard !isSubmitting, !submissionSuccessful else {
+            return
+        }
+
+        // Validates the quiz details
+        guard !quiztitle.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        ).isEmpty,
+              !selectedCategory.isEmpty,
+              !selectedDifficulty.isEmpty,
+              !questions.isEmpty else {
+
+            submissionMessage = "Please complete all quiz details."
+            showSubmissionAlert = true
+            return
+        }
+
+        // Validates the questions and answers
+        for question in questions {
+
+            guard !question.question.trimmingCharacters(
+                in: .whitespacesAndNewlines
+            ).isEmpty else {
+                submissionMessage = "Please complete all questions."
+                showSubmissionAlert = true
+                return
+            }
+
+            if question.type == .mcq || question.type == .maq {
+
+                guard question.answers.count >= 2,
+                      question.answers.allSatisfy({
+                          !$0.trimmingCharacters(
+                              in: .whitespacesAndNewlines
+                          ).isEmpty
+                      }) else {
+
+                    submissionMessage = "Please complete all answer options."
+                    showSubmissionAlert = true
+                    return
+                }
+            }
+
+            if question.type == .mcq {
+
+                guard question.answers.indices.contains(
+                    question.correctAnswer
+                ) else {
+                    submissionMessage = "Please select a correct MCQ answer."
+                    showSubmissionAlert = true
+                    return
+                }
+            }
+
+            if question.type == .maq {
+
+                guard question.correctAnswers.count >= 2,
+                      question.correctAnswers.allSatisfy({
+                          question.answers.indices.contains($0)
+                      }) else {
+
+                    submissionMessage = "Please select at least two correct answers for MAQ questions."
+                    showSubmissionAlert = true
+                    return
+                }
+            }
+
+            if question.type == .input && !question.openAnswer {
+
+                guard !question.correctText.trimmingCharacters(
+                    in: .whitespacesAndNewlines
+                ).isEmpty else {
+                    submissionMessage = "Please enter the correct written answer."
+                    showSubmissionAlert = true
+                    return
+                }
+            }
+        }
+
+        isSubmitting = true
+
+        defer {
+            isSubmitting = false
+        }
+
+        // Creates a quiz using the existing structure
+        let quiz = AdminQuizItem(
+            title: quiztitle,
+            category: selectedCategory,
+            difficulty: selectedDifficulty,
+            timerEnabled: timerEnabled,
+            timerValue: timerValue,
+            questions: questions
+        )
+
+        do {
+            try await QuizService().submitQuizRequest(quiz: quiz)
+
+            submissionSuccessful = true
+            submissionMessage = "Your quiz has been sent for approval."
+            showSubmissionAlert = true
+
+        } catch {
+
+            submissionMessage = error.localizedDescription
+            showSubmissionAlert = true
+        }
     }
     
 }

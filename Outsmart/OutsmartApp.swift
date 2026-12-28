@@ -5,7 +5,9 @@ import FirebaseAppCheck
 
 class AppDelegate: NSObject, UIApplicationDelegate {
 
-    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+
         return true
     }
 }
@@ -76,7 +78,9 @@ struct OutsmartApp: App {
 
                 } else if auth.userID != nil, auth.admin != nil {
 
-                    AdminDashboardView()
+                    NavigationStack {
+                           AdminHome()
+                       }
 
                 } else if auth.userID != nil, let player = auth.player {
 
@@ -147,6 +151,7 @@ struct SystemAppearanceModifier: ViewModifier {
 
         content
             .onChange(of: colorScheme, initial: true) { _, newValue in
+
                 themeViewModel.updateSystemColorScheme(newValue)
             }
     }

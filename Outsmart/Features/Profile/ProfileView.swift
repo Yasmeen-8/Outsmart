@@ -86,7 +86,7 @@ struct ProfileView: View {
                                 .scaleEffect(x: 1, y: 2)
                         }
 
-                        // Badges
+                        // Badges FIX 
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Badges")
                                 .font(.system(size: 25))

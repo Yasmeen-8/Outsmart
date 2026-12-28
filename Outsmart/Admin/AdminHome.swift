@@ -1,0 +1,298 @@
+//
+//  AdminHome.swift
+//  Outsmart
+//
+//  Created by Zaherah Kadhem on BP-36-201-15 on 24/12/2026.
+//
+
+import SwiftUI
+import FirebaseCore
+
+struct AdminHome: View {
+
+    @Environment(AuthViewModel.self) private var auth
+    @Environment(NotificationViewModel.self) private var notificationViewModel
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
+    @State private var showQuizzes = false
+    @State private var showQuizRequests = false
+    @State private var showLogoutPopup = false
+
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
+
+    // Creates a statistics card with temporary values
+
+    private func statisticsCard(title: String) -> some View {
+
+        VStack(alignment: .leading) {
+
+            HStack(spacing: 5) {
+
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(theme.buttonText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+
+                Spacer(minLength: 0)
+
+                Image(systemName: "star.circle")
+                    .font(.system(size: 20))
+                    .foregroundStyle(theme.text)
+                    .frame(width: 35, height: 25)
+                    .background(theme.surface)
+                    .clipShape(Capsule())
+            }
+
+            Spacer()
+
+            HStack {
+
+                // Temporary statistics number
+                Text("7,932")
+                    .font(.system(size: 14, weight: .semibold))
+
+                Spacer()
+
+                // Temporary statistics percentage
+                Text("+15.0%")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(theme.buttonText)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity)
+        .frame(height: 95)
+        .background(theme.primary)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+    }
+
+    // Creates a reusable admin menu row
+
+    private func adminRow(
+        title: String,
+        icon: String,
+        backgroundColor: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+
+        HStack(spacing: 10) {
+
+            // Menu icon
+            Image(systemName: icon)
+                .font(.system(size: 20))
+                .foregroundStyle(theme.bodyText)
+                .frame(width: 25)
+
+            // Menu title
+            Text(title)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(theme.bodyText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+
+            Spacer(minLength: 5)
+
+            // Enter button
+            Button(action: action) {
+
+                Text("Enter")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(theme.buttonText)
+                    .frame(width: 75, height: 28)
+                    .background(theme.primary)
+                    .clipShape(Capsule())
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 52)
+        .background(backgroundColor)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    // Button functions
+
+    private func openQuizRequests() {
+        showQuizRequests = true
+    }
+
+    private func openCategories() {
+    }
+
+    private func openQuizzes() {
+        showQuizzes = true
+    }
+
+    private func openReports() {
+        // Open Reports and Feedback page later
+    }
+
+    private func openUsers() {
+        // Open Users page later
+    }
+
+    private func logout() {
+        showLogoutPopup = true
+    }
+
+    var body: some View {
+
+        ScrollView(showsIndicators: false) {
+
+            VStack(spacing: 25) {
+
+                // Welcome header
+
+                HStack {
+
+                    Text("Welcome, Admin")
+                        .font(.system(size: 35, weight: .bold))
+                        .minimumScaleFactor(0.7)
+                        .lineLimit(1)
+                        .foregroundStyle(theme.bodyText)
+
+                    Spacer()
+
+                    // Notification button
+
+                    NavigationLink {
+                        NotificationsView(notificationViewModel: notificationViewModel)
+                    } label: {
+                        Image(systemName: "bell.fill")
+                            .font(.system(size: 30))
+                            .foregroundStyle(theme.text)
+                    }
+                }
+                .padding(.top, 30)
+
+                // Statistics
+
+                VStack(spacing: 12) {
+
+                    HStack(spacing: 12) {
+
+                        statisticsCard(title: "Users")
+                        statisticsCard(title: "Quizzes hosted")
+                    }
+
+                    HStack(spacing: 12) {
+
+                        statisticsCard(title: "Quiz requests")
+                        statisticsCard(title: "Quizzes played")
+                    }
+                }
+
+                // Admin menu
+
+                VStack(spacing: 15) {
+
+                    adminRow(
+                        title: "Quiz Requests",
+                        icon: "star.circle",
+                        backgroundColor: theme.rowHighlight,
+                        action: openQuizRequests
+                    )
+
+                    adminRow(
+                        title: "Categories",
+                        icon: "star.circle",
+                        backgroundColor: theme.gameButtonRed,
+                        action: openCategories
+                    )
+
+                    adminRow(
+                        title: "quizzes",
+                        icon: "star.circle",
+                        backgroundColor: theme.rowHighlight,
+                        action: openQuizzes
+                    )
+
+                    adminRow(
+                        title: "Reports & Feedback",
+                        icon: "star.circle",
+                        backgroundColor: theme.gameButtonRed,
+                        action: openReports
+                    )
+
+                    adminRow(
+                        title: "Users",
+                        icon: "person.3.fill",
+                        backgroundColor: theme.rowHighlight,
+                        action: openUsers
+                    )
+                }
+                .padding(.top, 10)
+
+                // Log out button
+
+                Button(action: logout) {
+
+                    Text("Log out")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(theme.buttonText)
+                        .frame(width: 180, height: 50)
+                        .background(theme.primary)
+                        .clipShape(Capsule())
+                }
+                .padding(.top, 5)
+                .padding(.bottom, 15)
+            }
+            .padding(18)
+            .background(theme.background)
+            .clipShape(RoundedRectangle(cornerRadius: 40))
+            .padding(.horizontal, 15)
+            .padding(.vertical, 10)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(theme.background.ignoresSafeArea())
+        .tint(theme.text)
+        .disabled(showLogoutPopup)
+        .fullScreenCover(isPresented: $showQuizzes) {
+
+            AdminQuizzes()
+        }
+        .fullScreenCover(isPresented: $showQuizRequests) {
+
+            AdminQuizRequests()
+        }
+
+        // Logout confirmation popup
+
+        .overlay {
+
+            if showLogoutPopup {
+
+                CustomPopup(
+                    title: "Log Out?",
+                    message: "Are you sure you want to log out?",
+                    icon: "rectangle.portrait.and.arrow.right",
+                    primaryButtonText: "Log Out",
+                    secondaryButtonText: "Cancel",
+                    primaryAction: {
+                        showLogoutPopup = false
+                        auth.signOut()
+                    },
+                    secondaryAction: {
+                        showLogoutPopup = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+#Preview {
+
+    if FirebaseApp.app() == nil {
+        FirebaseApp.configure()
+    }
+
+    return NavigationStack {
+        AdminHome()
+    }
+    .environment(AuthViewModel())
+    .environment(NotificationViewModel())
+    .environment(ThemeViewModel())
+}

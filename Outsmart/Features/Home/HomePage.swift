@@ -20,6 +20,8 @@ struct HomePage: View {
     ]
 
     let UserName: String
+    
+    @State private var showCreateQuiz = false
 
     var body: some View {
         ZStack {
@@ -119,7 +121,7 @@ struct HomePage: View {
 
                 // CREATE A QUIZ
                 Button {
-                    // Take to the Create Quiz page
+                    showCreateQuiz = true
                 } label: {
                     VStack {
                         Text("📚")
@@ -135,6 +137,9 @@ struct HomePage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .tint(theme.text)
+        .fullScreenCover(isPresented: $showCreateQuiz) {
+            CreatingAQuiz()
+        }
     }
 }
 
