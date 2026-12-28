@@ -59,4 +59,6 @@ struct AppColors {
     
     static let darkBeige = Color(hex: "#E2D5C0")
     
+    static let pastelBlue = Color(hex: "#CEEAFC")
+    
 }

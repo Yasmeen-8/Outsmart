@@ -20,9 +20,6 @@ struct AdminHome: View {
     @State private var showUsersPage = false
     @State private var showLogoutPopup = false
 
-    private var theme: AppTheme {
-        return themeViewModel.selectedTheme
-    }
 
     // Creates a statistics card with temporary values
 
@@ -34,7 +31,7 @@ struct AdminHome: View {
 
                 Text(title)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(theme.buttonText)
+                    .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
 
@@ -42,9 +39,9 @@ struct AdminHome: View {
 
                 Image(systemName: "star.circle")
                     .font(.system(size: 20))
-                    .foregroundStyle(theme.text)
+                    .foregroundStyle(AppColors.darkRed)
                     .frame(width: 35, height: 25)
-                    .background(theme.surface)
+                    .background(.white)
                     .clipShape(Capsule())
             }
 
@@ -60,12 +57,12 @@ struct AdminHome: View {
                 Text("+15.0%")
                     .font(.system(size: 13, weight: .semibold))
             }
-            .foregroundStyle(theme.buttonText)
+            .foregroundStyle(.white)
         }
         .padding(12)
         .frame(maxWidth: .infinity)
         .frame(height: 95)
-        .background(theme.primary)
+        .background(AppColors.darkRed)
         .clipShape(RoundedRectangle(cornerRadius: 20))
     }
 
@@ -82,12 +79,12 @@ struct AdminHome: View {
 
             Image(systemName: icon)
                 .font(.system(size: 20))
-                .foregroundStyle(theme.bodyText)
+                .foregroundStyle(.black)
                 .frame(width: 25)
 
             Text(title)
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(theme.bodyText)
+                .foregroundStyle(.black)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
@@ -97,9 +94,9 @@ struct AdminHome: View {
 
                 Text("Enter")
                     .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(theme.buttonText)
+                    .foregroundStyle(.white)
                     .frame(width: 75, height: 28)
-                    .background(theme.primary)
+                    .background(AppColors.darkRed)
                     .clipShape(Capsule())
             }
         }
@@ -149,7 +146,7 @@ struct AdminHome: View {
                         .font(.system(size: 35, weight: .bold))
                         .minimumScaleFactor(0.7)
                         .lineLimit(1)
-                        .foregroundStyle(theme.bodyText)
+                        .foregroundStyle(.black)
 
                     Spacer()
 
@@ -160,7 +157,7 @@ struct AdminHome: View {
                     } label: {
                         Image(systemName: "bell.fill")
                             .font(.system(size: 30))
-                            .foregroundStyle(theme.text)
+                            .foregroundStyle(AppColors.darkRed)
                     }
                 }
                 .padding(.top, 30)
@@ -187,35 +184,35 @@ struct AdminHome: View {
                     adminRow(
                         title: "Quiz Requests",
                         icon: "star.circle",
-                        backgroundColor: theme.rowHighlight,
+                        backgroundColor: AppColors.pink,
                         action: openQuizRequests
                     )
 
                     adminRow(
                         title: "Categories",
                         icon: "star.circle",
-                        backgroundColor: theme.gameButtonRed,
+                        backgroundColor: AppColors.pastelBlue,
                         action: openCategories
                     )
 
                     adminRow(
                         title: "quizzes",
                         icon: "star.circle",
-                        backgroundColor: theme.rowHighlight,
+                        backgroundColor: AppColors.pink,
                         action: openQuizzes
                     )
 
                     adminRow(
                         title: "Reports & Feedback",
                         icon: "star.circle",
-                        backgroundColor: theme.gameButtonRed,
+                        backgroundColor: AppColors.pastelBlue,
                         action: openReports
                     )
 
                     adminRow(
                         title: "Users",
                         icon: "person.3.fill",
-                        backgroundColor: theme.rowHighlight,
+                        backgroundColor: AppColors.pink,
                         action: openUsers
                     )
                 }
@@ -227,23 +224,23 @@ struct AdminHome: View {
 
                     Text("Log out")
                         .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(theme.buttonText)
+                        .foregroundStyle(.white)
                         .frame(width: 180, height: 50)
-                        .background(theme.primary)
+                        .background(AppColors.darkRed)
                         .clipShape(Capsule())
                 }
                 .padding(.top, 5)
                 .padding(.bottom, 15)
             }
             .padding(18)
-            .background(theme.background)
+            .background(AppColors.lightBeige)
             .clipShape(RoundedRectangle(cornerRadius: 40))
             .padding(.horizontal, 15)
             .padding(.vertical, 10)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(theme.background.ignoresSafeArea())
-        .tint(theme.text)
+        .background(AppColors.lightBeige.ignoresSafeArea())
+        .tint(.white)
         .disabled(showLogoutPopup)
 
         .fullScreenCover(isPresented: $showQuizzes) {
