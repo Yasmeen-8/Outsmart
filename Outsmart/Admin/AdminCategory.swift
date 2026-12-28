@@ -1,5 +1,4 @@
 import SwiftUI
-import PhotosUI
 import UIKit
 import Observation
 import FirebaseFirestore
@@ -9,7 +8,6 @@ import FirebaseFirestore
 struct QuizCategory: Identifiable, Equatable {
     let id: String
     var title: String
-    // Either a base64 encoded image uploaded by the admin, or an SF Symbol name
     var icon: String
 }
 
@@ -24,11 +22,15 @@ struct SuggestedCategory: Identifiable, Equatable {
 class CategoryService {
     private let db = Firestore.firestore()
 
+   
     private let categoriesCollection = "Categories"
     private let suggestionsCollection = "SuggestedCategories"
 
     static let defaultIcon = "square.grid.2x2"
 
+    
+    
+    
     // Listen for real-time changes in the categories collection
     func listenToCategories(completion: @escaping (Result<[QuizCategory], Error>) -> Void) -> ListenerRegistration {
         return db.collection(categoriesCollection)
@@ -55,6 +57,9 @@ class CategoryService {
             }
     }
 
+    
+    
+    
     // Listen for real-time changes in the suggested categories collection
     func listenToSuggestions(completion: @escaping (Result<[SuggestedCategory], Error>) -> Void) -> ListenerRegistration {
         return db.collection(suggestionsCollection)
@@ -133,6 +138,7 @@ class CategoryViewModel {
     var suggestions: [SuggestedCategory] = []
     var searchText = ""
     var isLoading = false
+    var errorMessage: String?
 
     // Categories filtered by the search bar text
     var filteredCategories: [QuizCategory] {
@@ -151,8 +157,12 @@ class CategoryViewModel {
                 guard let self = self else { return }
                 self.isLoading = false
 
-                if case .success(let categories) = result {
+                switch result {
+                case .success(let categories):
                     self.categories = categories
+                    self.errorMessage = nil
+                case .failure(let error):
+                    self.report(error, context: "Listening to categories")
                 }
             }
         }
@@ -166,8 +176,11 @@ class CategoryViewModel {
             Task { @MainActor in
                 guard let self = self else { return }
 
-                if case .success(let suggestions) = result {
+                switch result {
+                case .success(let suggestions):
                     self.suggestions = suggestions
+                case .failure(let error):
+                    self.report(error, context: "Listening to suggestions")
                 }
             }
         }
@@ -222,10 +235,19 @@ class CategoryViewModel {
 
         do {
             try await operation()
+            errorMessage = nil
             return true
         } catch {
+            report(error, context: "Category operation")
             return false
         }
+    }
+
+    // Logs Firestore errors to the console and surfaces them in the UI
+    // (e.g. "Missing or insufficient permissions" means the security rules block this collection)
+    private func report(_ error: Error, context: String) {
+        print("❌ CategoryViewModel – \(context) failed: \(error)")
+        errorMessage = error.localizedDescription
     }
 }
 
@@ -277,6 +299,14 @@ struct AdminCategory: View {
                     .accessibilityLabel("Add category")
                 }
                 .padding(.horizontal, 25)
+
+                if let errorMessage = viewModel.errorMessage {
+                    Text(errorMessage)
+                        .font(.system(size: 14))
+                        .foregroundStyle(.red)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 25)
+                }
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 25) {
@@ -480,33 +510,25 @@ struct CategorySearchBar: View {
     }
 }
 
-// Displays a category icon, either an uploaded image or an SF Symbol
+// Displays a category's SF Symbol icon
 struct CategoryIconView: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
 
     let icon: String
     var size: CGFloat = 70
 
-    // Decodes the icon when it was uploaded as a base64 image
-    private var uploadedImage: UIImage? {
-        guard let data = Data(base64Encoded: icon) else { return nil }
-        return UIImage(data: data)
+    // Falls back to the default symbol when the stored name isn't a valid SF Symbol
+    private var symbolName: String {
+        let name = icon.trimmingCharacters(in: .whitespacesAndNewlines)
+        return UIImage(systemName: name) != nil ? name : CategoryService.defaultIcon
     }
 
     var body: some View {
-        Group {
-            if let image = uploadedImage {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-            } else {
-                Image(systemName: icon.isEmpty ? CategoryService.defaultIcon : icon)
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(themeViewModel.selectedTheme.bodyText)
-            }
-        }
-        .frame(width: size, height: size)
+        Image(systemName: symbolName)
+            .resizable()
+            .scaledToFit()
+            .foregroundStyle(themeViewModel.selectedTheme.bodyText)
+            .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 }
@@ -677,10 +699,13 @@ struct CategoryEditorPopup: View {
 
     @State private var title: String
     @State private var icon: String
-    @State private var selectedPhoto: PhotosPickerItem?
     @State private var showValidation = false
     @State private var isSaving = false
-    @State private var imageError = ""
+
+    // True when the typed name matches a real SF Symbol
+    private var isValidSymbol: Bool {
+        UIImage(systemName: icon.trimmingCharacters(in: .whitespacesAndNewlines)) != nil
+    }
 
     init(category: QuizCategory?, onCancel: @escaping () -> Void, onSave: @escaping (_ title: String, _ icon: String) async -> Void) {
         self.category = category
@@ -702,18 +727,19 @@ struct CategoryEditorPopup: View {
             VStack(spacing: 20) {
                 CategoryIconView(icon: icon, size: 110)
 
-                PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                    Text("Upload new icon")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(theme.buttonText)
-                        .padding(.horizontal, 25)
-                        .padding(.vertical, 10)
-                        .background(theme.primary)
-                        .clipShape(Capsule())
-                }
+                // SF Symbol name, previewed live above (e.g. "book.fill", "globe")
+                CustomTextField(
+                    title: "Icon (SF Symbol name)",
+                    placeholder: "e.g. book.fill",
+                    text: $icon,
+                    showValidation: false,
+                    textColor: theme.bodyText
+                )
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
 
-                if !imageError.isEmpty {
-                    Text(imageError)
+                if !isValidSymbol {
+                    Text("Not a valid SF Symbol name.")
                         .font(.system(size: 14))
                         .foregroundStyle(.red)
                 }
@@ -743,53 +769,16 @@ struct CategoryEditorPopup: View {
             .padding(.horizontal, 25)
         }
         .transition(.opacity)
-        .onChange(of: selectedPhoto) { _, newItem in
-            guard let newItem = newItem else { return }
-            Task { await loadIcon(from: newItem) }
-        }
     }
 
     private func save() {
         showValidation = true
-        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, isValidSymbol else { return }
 
         isSaving = true
         Task {
-            await onSave(title, icon)
+            await onSave(title, icon.trimmingCharacters(in: .whitespacesAndNewlines))
             isSaving = false
-        }
-    }
-
-    // Loads the picked photo, shrinks it and stores it as a base64 string
-    // Icons are kept small so they fit comfortably inside a Firestore document
-    private func loadIcon(from item: PhotosPickerItem) async {
-        do {
-            guard let data = try await item.loadTransferable(type: Data.self),
-                  let image = UIImage(data: data),
-                  let iconData = image.resizedForCategoryIcon().pngData() else {
-                imageError = "Couldn't load that image."
-                return
-            }
-
-            icon = iconData.base64EncodedString()
-            imageError = ""
-        } catch {
-            imageError = error.localizedDescription
-        }
-    }
-}
-
-extension UIImage {
-    // Resizes the image so its longest side is at most `maxDimension` points
-    func resizedForCategoryIcon(maxDimension: CGFloat = 160) -> UIImage {
-        let scale = min(maxDimension / size.width, maxDimension / size.height, 1)
-        let newSize = CGSize(width: size.width * scale, height: size.height * scale)
-
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-
-        return UIGraphicsImageRenderer(size: newSize, format: format).image { _ in
-            draw(in: CGRect(origin: .zero, size: newSize))
         }
     }
 }

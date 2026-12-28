@@ -43,6 +43,11 @@ class AdminUserService {
         try await db.collection(playersCollection).document(userID).updateData(data)
     }
 
+    // Delete a player's document from the players collection
+    func deletePlayer(userID: String) async throws {
+        try await db.collection(playersCollection).document(userID).delete()
+    }
+
     // Builds a Player from a Firestore document, falling back to defaults for missing fields
     private static func player(from document: QueryDocumentSnapshot) -> Player {
         let data = document.data()
@@ -132,6 +137,18 @@ class AdminUsersViewModel {
             // The listener keeps the list unchanged if the update fails
         }
     }
+
+    // Deletes a player's document; the listener removes them from the list
+    func deletePlayer(_ player: Player) async {
+        isLoading = true
+        defer { isLoading = false }
+
+        do {
+            try await userService.deletePlayer(userID: player.id)
+        } catch {
+            // The listener keeps the list unchanged if the delete fails
+        }
+    }
 }
 
 extension Player {
@@ -148,6 +165,7 @@ struct AdminUsers: View {
 
     @State private var viewModel = AdminUsersViewModel()
     @State private var playerToBan: Player?
+    @State private var playerToDelete: Player?
     @State private var selectedPlayerID: String?
 
     private var theme: AppTheme {
@@ -176,7 +194,8 @@ struct AdminUsers: View {
                                 AdminUserCard(
                                     player: player,
                                     onBan: { playerToBan = player },
-                                    onViewProfile: { selectedPlayerID = player.id }
+                                    onViewProfile: { selectedPlayerID = player.id },
+                                    onDelete: { playerToDelete = player }
                                 )
                             }
                         }
@@ -201,11 +220,25 @@ struct AdminUsers: View {
                 )
             }
 
+            // Delete user confirmation popup
+            if let player = playerToDelete {
+                ConfirmationPopup(
+                    message: "Are you sure you want to delete @\(player.username)? This can't be undone.",
+                    confirmTitle: "Delete",
+                    onCancel: { playerToDelete = nil },
+                    onConfirm: {
+                        playerToDelete = nil
+                        Task { await viewModel.deletePlayer(player) }
+                    }
+                )
+            }
+
             if viewModel.isLoading {
                 CustomLoadingView()
             }
         }
         .animation(.easeInOut(duration: 0.2), value: playerToBan?.id)
+        .animation(.easeInOut(duration: 0.2), value: playerToDelete?.id)
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -235,6 +268,7 @@ struct AdminUserCard: View {
     let player: Player
     let onBan: () -> Void
     let onViewProfile: () -> Void
+    let onDelete: () -> Void
 
     private var theme: AppTheme {
         return themeViewModel.selectedTheme
@@ -268,7 +302,7 @@ struct AdminUserCard: View {
                 Spacer(minLength: 0)
             }
 
-            HStack(spacing: 25) {
+            HStack(spacing: 10) {
                 Button(action: onBan) {
                     AdminCardButtonLabel(title: player.isBanned ? "Unban user" : "Ban user")
                 }
@@ -276,6 +310,11 @@ struct AdminUserCard: View {
 
                 Button(action: onViewProfile) {
                     AdminCardButtonLabel(title: "View profile")
+                }
+                .buttonStyle(.plain)
+
+                Button(action: onDelete) {
+                    AdminCardButtonLabel(title: "Delete user", isDestructive: true)
                 }
                 .buttonStyle(.plain)
             }
@@ -292,13 +331,17 @@ struct AdminCardButtonLabel: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
 
     let title: String
+    var isDestructive: Bool = false
 
     var body: some View {
         Text(title)
             .font(.system(size: 16, weight: .medium))
-            .foregroundStyle(themeViewModel.selectedTheme.buttonText)
-            .frame(width: 130, height: 45)
-            .background(themeViewModel.selectedTheme.primary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .foregroundStyle(isDestructive ? .white : themeViewModel.selectedTheme.buttonText)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 45)
+            .background(isDestructive ? Color.red : themeViewModel.selectedTheme.primary)
             .clipShape(Capsule())
     }
 }
