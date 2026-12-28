@@ -24,7 +24,7 @@ struct HomeScreenView: View {
                 .toolbar(.hidden, for: .tabBar)
                 .tag(HomeTab.achievements)
 
-            FriendsView()
+            SocialView()
                 .toolbar(.hidden, for: .tabBar)
                 .tag(HomeTab.friends)
 
@@ -140,4 +140,5 @@ struct GetStartedView: View{
         .environment(AuthViewModel())
         .environment(NotificationViewModel())
         .environment(ThemeViewModel())
+        .environment(ConversationsViewModel())
 }

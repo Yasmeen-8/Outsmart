@@ -6,287 +6,299 @@
 //
 
 import SwiftUI
+import FirebaseCore
 
 struct AdminHome: View {
-    
-    //  Connecting AdminQuizzes with AdminHome
-    
+
+    @Environment(AuthViewModel.self) private var auth
+    @Environment(NotificationViewModel.self) private var notificationViewModel
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
     @State private var showQuizzes = false
-    
     @State private var showQuizRequests = false
-    
     @State private var showCategoriesPage = false
-    
     @State private var showUsersPage = false
-    
-    //   Functions
-    
-    //   Creates a statistics card with *temporary values*
-    
+    @State private var showLogoutPopup = false
+
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
+
+    // Creates a statistics card with temporary values
+
     private func statisticsCard(title: String) -> some View {
 
-          VStack(alignment: .leading) {
+        VStack(alignment: .leading) {
 
-              HStack(spacing: 5) {
+            HStack(spacing: 5) {
 
-                  Text(title)
-                      .font(.system(size: 12, weight: .semibold))
-                      .foregroundColor(.white)
-                      .lineLimit(1)
-                      .minimumScaleFactor(0.7)
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(theme.buttonText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
 
-                  Spacer(minLength: 0)
+                Spacer(minLength: 0)
 
-                  Image(systemName: "star.circle")
-                      .font(.system(size: 20))
-                      .foregroundColor(.gray)
-                      .frame(width: 35, height: 25)
-                      .background(Color.white)
-                      .clipShape(Capsule())
-              }
+                Image(systemName: "star.circle")
+                    .font(.system(size: 20))
+                    .foregroundStyle(theme.text)
+                    .frame(width: 35, height: 25)
+                    .background(theme.surface)
+                    .clipShape(Capsule())
+            }
 
-              Spacer()
+            Spacer()
 
-              HStack {
+            HStack {
 
-                  // Temporary statistics number
-                  Text("7,932")
-                      .font(.system(size: 14, weight: .semibold))
+                Text("7,932")
+                    .font(.system(size: 14, weight: .semibold))
 
-                  Spacer()
+                Spacer()
 
-                  // Temporary statistics percentage
-                  Text("+15.0%")
-                      .font(.system(size: 13, weight: .semibold))
-              }
-              .foregroundColor(.white)
-          }
-          .padding(12)
-          .frame(maxWidth: .infinity)
-          .frame(height: 95)
-          .background(AppColors.darkPink)
-          .clipShape(RoundedRectangle(cornerRadius: 20))
-      }
+                Text("+15.0%")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(theme.buttonText)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity)
+        .frame(height: 95)
+        .background(theme.primary)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+    }
 
+    // Creates a reusable admin menu row
 
-      // Creates a reusable admin menu row
-      private func adminRow(
-          title: String,
-          icon: String,
-          backgroundColor: Color,
-          action: @escaping () -> Void
-      ) -> some View {
+    private func adminRow(
+        title: String,
+        icon: String,
+        backgroundColor: Color,
+        action: @escaping () -> Void
+    ) -> some View {
 
-          HStack(spacing: 10) {
+        HStack(spacing: 10) {
 
-              // Menu icon
-              Image(systemName: icon)
-                  .font(.system(size: 20))
-                  .foregroundColor(AppColors.darkRed)
-                  .frame(width: 25)
+            Image(systemName: icon)
+                .font(.system(size: 20))
+                .foregroundStyle(theme.bodyText)
+                .frame(width: 25)
 
-              // Menu title
-              Text(title)
-                  .font(.system(size: 17, weight: .semibold))
-                  .foregroundColor(.black)
-                  .lineLimit(1)
-                  .minimumScaleFactor(0.7)
+            Text(title)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(theme.bodyText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
 
-              Spacer(minLength: 5)
+            Spacer(minLength: 5)
 
-              // Enter button
-              Button(action: action) {
+            Button(action: action) {
 
-                  Text("Enter")
-                      .font(.system(size: 16, weight: .medium))
-                      .foregroundColor(.white)
-                      .frame(width: 75, height: 28)
-                      .background(AppColors.darkRed)
-                      .clipShape(Capsule())
-              }
-          }
-          .padding(.horizontal, 12)
-          .frame(height: 52)
-          .background(backgroundColor)
-          .clipShape(RoundedRectangle(cornerRadius: 10))
-      }
+                Text("Enter")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(theme.buttonText)
+                    .frame(width: 75, height: 28)
+                    .background(theme.primary)
+                    .clipShape(Capsule())
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 52)
+        .background(backgroundColor)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
 
+    // Button functions
 
-      // Button functions
+    private func openQuizRequests() {
+        showQuizRequests = true
+    }
 
-      private func openNotifications() {
-          // Add notification functionality later
-      }
+    private func openCategories() {
+        showCategoriesPage = true
+    }
 
-      private func openQuizRequests() {
-          showQuizRequests = true
-      }
+    private func openQuizzes() {
+        showQuizzes = true
+    }
 
-      private func openCategories() {
-          showCategoriesPage = true
-          
-      }
+    private func openReports() {
+        // Open Reports and Feedback page later
+    }
 
-      private func openQuizzes() {
-          showQuizzes = true
-      }
+    private func openUsers() {
+        showUsersPage = true
+    }
 
-      private func openReports() {
-          // Open Reports and Feedback page later
-      }
+    private func logout() {
+        showLogoutPopup = true
+    }
 
-      private func openUsers() {
-          showUsersPage = true
-      }
-
-      private func logout() {
-          // Add logout functionality later
-      }
-    
     var body: some View {
-        
-        NavigationStack {
-        ScrollView(showsIndicators: false){
-            
-            VStack(spacing: 25){
-                
-                
-                //   Welcome header
-                
-                HStack{
-                    
+
+        ScrollView(showsIndicators: false) {
+
+            VStack(spacing: 25) {
+
+                // Welcome header
+
+                HStack {
+
                     Text("Welcome, Admin")
                         .font(.system(size: 35, weight: .bold))
                         .minimumScaleFactor(0.7)
                         .lineLimit(1)
-                        .foregroundStyle(.black)
-                    
+                        .foregroundStyle(theme.bodyText)
+
                     Spacer()
-                    
-                    //   Notification Button
-                    
-                    Button{
-                        
-                        //   *Add notification functionlaity later*
+
+                    // Notification button
+
+                    NavigationLink {
+                        NotificationsView(notificationViewModel: notificationViewModel)
                     } label: {
                         Image(systemName: "bell.fill")
                             .font(.system(size: 30))
-                            .foregroundStyle(AppColors.darkRed)
+                            .foregroundStyle(theme.text)
                     }
                 }
-                
                 .padding(.top, 30)
-                
-                //   Statistics
-                
-                VStack(spacing: 12){
-                    
-                    //   First row of statistics
-                    HStack(spacing: 12){
-                        
+
+                // Statistics
+
+                VStack(spacing: 12) {
+
+                    HStack(spacing: 12) {
                         statisticsCard(title: "Users")
                         statisticsCard(title: "Quizzes hosted")
                     }
-                    
-                    //   Second row of statistics
-                    HStack(spacing: 12){
-                        
+
+                    HStack(spacing: 12) {
                         statisticsCard(title: "Quiz requests")
                         statisticsCard(title: "Quizzes played")
                     }
                 }
-                
-                //   Admin Menu
-                
-                VStack(spacing: 15){
-                    
-                    //   Quiz requests
+
+                // Admin menu
+
+                VStack(spacing: 15) {
+
                     adminRow(
                         title: "Quiz Requests",
                         icon: "star.circle",
-                        backgroundColor: AppColors.pink,
+                        backgroundColor: theme.rowHighlight,
                         action: openQuizRequests
                     )
-                    
-                    //   Categories
-                    adminRow(title: "Categories",
-                             icon: "star.circle",
-                             backgroundColor: AppColors.darkPink,
-                             action: openCategories
+
+                    adminRow(
+                        title: "Categories",
+                        icon: "star.circle",
+                        backgroundColor: theme.gameButtonRed,
+                        action: openCategories
                     )
-                    
-                    //   Quizzes
-                    adminRow(title: "quizzes",
-                             icon: "star.circle",
-                             backgroundColor: AppColors.pink,
-                             action: openQuizzes
+
+                    adminRow(
+                        title: "quizzes",
+                        icon: "star.circle",
+                        backgroundColor: theme.rowHighlight,
+                        action: openQuizzes
                     )
-                    
-                    //   Reports abd feedback
-                    
-                    adminRow(title: "Reports & Feedback",
-                             icon: "star.circle",
-                             backgroundColor: AppColors.darkPink,
-                             action: openReports
+
+                    adminRow(
+                        title: "Reports & Feedback",
+                        icon: "star.circle",
+                        backgroundColor: theme.gameButtonRed,
+                        action: openReports
                     )
-                    
-                    //   Users
-                    adminRow(title: "Users",
-                             icon: "person.3.fill",
-                             backgroundColor: AppColors.pink,
-                             action: openUsers
+
+                    adminRow(
+                        title: "Users",
+                        icon: "person.3.fill",
+                        backgroundColor: theme.rowHighlight,
+                        action: openUsers
                     )
                 }
-                
                 .padding(.top, 10)
-                
-                //   Log out Button
-                
-                Button(action: logout){
-                    
+
+                // Log out button
+
+                Button(action: logout) {
+
                     Text("Log out")
                         .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(theme.buttonText)
                         .frame(width: 180, height: 50)
-                        .background(AppColors.darkRed)
+                        .background(theme.primary)
                         .clipShape(Capsule())
                 }
-                
                 .padding(.top, 5)
                 .padding(.bottom, 15)
             }
-            
             .padding(18)
-            .background(AppColors.lightBeige)
+            .background(theme.background)
             .clipShape(RoundedRectangle(cornerRadius: 40))
             .padding(.horizontal, 15)
             .padding(.vertical, 10)
         }
-        
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AppColors.lightBeige.ignoresSafeArea())
-        
-        .fullScreenCover(isPresented: $showQuizzes){
+        .background(theme.background.ignoresSafeArea())
+        .tint(theme.text)
+        .disabled(showLogoutPopup)
+
+        .fullScreenCover(isPresented: $showQuizzes) {
             AdminQuizzes()
         }
-        
+
         .fullScreenCover(isPresented: $showQuizRequests) {
             AdminQuizRequests()
         }
-        
-        //   Categories and Users are pushed so they get a back button
+
+        // Categories and users navigation
+
         .navigationDestination(isPresented: $showCategoriesPage) {
             AdminCategory()
         }
-        
+
         .navigationDestination(isPresented: $showUsersPage) {
             AdminUsers()
         }
+
+        // Logout confirmation popup
+
+        .overlay {
+
+            if showLogoutPopup {
+
+                CustomPopup(
+                    title: "Log Out?",
+                    message: "Are you sure you want to log out?",
+                    icon: "rectangle.portrait.and.arrow.right",
+                    primaryButtonText: "Log Out",
+                    secondaryButtonText: "Cancel",
+                    primaryAction: {
+                        showLogoutPopup = false
+                        auth.signOut()
+                    },
+                    secondaryAction: {
+                        showLogoutPopup = false
+                    }
+                )
+            }
         }
     }
 }
 
 #Preview {
-    AdminHome()
-        .environment(ThemeViewModel())
+
+    if FirebaseApp.app() == nil {
+        FirebaseApp.configure()
+    }
+
+    return NavigationStack {
+        AdminHome()
+    }
+    .environment(AuthViewModel())
+    .environment(NotificationViewModel())
+    .environment(ThemeViewModel())
 }

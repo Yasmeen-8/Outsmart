@@ -15,8 +15,6 @@ enum AppTheme: String, CaseIterable, Identifiable {
     case rosePink = "Rose Pink"
     case skyBlue = "Sky Blue"
     case peach = "Peach"
-    case midnightBlue = "Midnight Blue"
-    case butterYellow = "Butter Yellow"
 
     var id: String {
         rawValue
@@ -30,12 +28,10 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rosePink: return .light
         case .skyBlue: return .light
         case .peach: return .light
-        case .midnightBlue: return .dark
-        case .butterYellow: return .light
         }
     }
 
-    // MARK: - Page Colors
+    // Page Colors
 
     var background: Color {
         switch self {
@@ -45,8 +41,6 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rosePink: return Color(hex: "#FCE8EF")
         case .skyBlue: return Color(hex: "#EAF5FF")
         case .peach: return Color(hex: "#FFF0E5")
-        case .midnightBlue: return Color(hex: "#101B35")
-        case .butterYellow: return Color(hex: "#FFF8D9")
         }
     }
 
@@ -58,8 +52,6 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rosePink: return Color(hex: "#A62D60")
         case .skyBlue: return Color(hex: "#245A91")
         case .peach: return Color(hex: "#A44C35")
-        case .midnightBlue: return Color(hex: "#284D85")
-        case .butterYellow: return Color(hex: "#927018")
         }
     }
 
@@ -71,12 +63,10 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rosePink: return Color(hex: "#FFF6F9")
         case .skyBlue: return Color(hex: "#F7FBFF")
         case .peach: return Color(hex: "#FFFAF5")
-        case .midnightBlue: return Color(hex: "#1B2B49")
-        case .butterYellow: return Color(hex: "#FFFDF0")
         }
     }
 
-    // MARK: - Text Colors
+    // Text Colors
 
     var text: Color {
         switch self {
@@ -86,8 +76,6 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rosePink: return Color(hex: "#91234F")
         case .skyBlue: return Color(hex: "#204C7B")
         case .peach: return Color(hex: "#8B3D2A")
-        case .midnightBlue: return Color(hex: "#A9C9FF")
-        case .butterYellow: return Color(hex: "#694A08")
         }
     }
 
@@ -99,8 +87,6 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rosePink: return Color(hex: "#39202C")
         case .skyBlue: return Color(hex: "#172D45")
         case .peach: return Color(hex: "#412B24")
-        case .midnightBlue: return Color(hex: "#F1F5FF")
-        case .butterYellow: return Color(hex: "#352B16")
         }
     }
 
@@ -112,12 +98,10 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rosePink: return Color(hex: "#8B5B70")
         case .skyBlue: return Color(hex: "#59738D")
         case .peach: return Color(hex: "#91695C")
-        case .midnightBlue: return Color(hex: "#A0B3D0")
-        case .butterYellow: return Color(hex: "#827044")
         }
     }
 
-    // MARK: - Border Colors
+    // Border Colors
 
     var border: Color {
         switch self {
@@ -127,8 +111,6 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rosePink: return Color(hex: "#A62D60")
         case .skyBlue: return Color(hex: "#245A91")
         case .peach: return Color(hex: "#A44C35")
-        case .midnightBlue: return Color(hex: "#7399D4")
-        case .butterYellow: return Color(hex: "#927018")
         }
     }
 
@@ -140,12 +122,10 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rosePink: return Color(hex: "#ECA0BF")
         case .skyBlue: return Color(hex: "#91C5EA")
         case .peach: return Color(hex: "#F5B39F")
-        case .midnightBlue: return Color(hex: "#526E9C")
-        case .butterYellow: return Color(hex: "#E3C46B")
         }
     }
 
-    // MARK: - Button Colors
+    // Button Colors
 
     var buttonText: Color {
         switch self {
@@ -155,12 +135,10 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rosePink: return .white
         case .skyBlue: return .white
         case .peach: return .white
-        case .midnightBlue: return .white
-        case .butterYellow: return .white
         }
     }
 
-    // MARK: - Tab Bar Colors
+    // Tab Bar Colors
 
     var tabBarBackground: Color {
         switch self {
@@ -170,8 +148,6 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rosePink: return Color(hex: "#A62D60")
         case .skyBlue: return Color(hex: "#245A91")
         case .peach: return Color(hex: "#A44C35")
-        case .midnightBlue: return Color(hex: "#284D85")
-        case .butterYellow: return Color(hex: "#927018")
         }
     }
 
@@ -183,12 +159,10 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rosePink: return .white
         case .skyBlue: return .white
         case .peach: return .white
-        case .midnightBlue: return .white
-        case .butterYellow: return .white
         }
     }
 
-    // MARK: - Highlight Colors
+    // Highlight Colors
 
     var rowHighlight: Color {
         switch self {
@@ -198,12 +172,10 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rosePink: return Color(hex: "#F6C4D7")
         case .skyBlue: return Color(hex: "#B5DDF7")
         case .peach: return Color(hex: "#FFD7BD")
-        case .midnightBlue: return Color(hex: "#294D79")
-        case .butterYellow: return Color(hex: "#FBE9A2")
         }
     }
 
-    // MARK: - Game Button Colors
+    // Game Button Colors
 
     var gameButtonBlue: Color {
         switch self {
@@ -213,8 +185,6 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rosePink: return Color(hex: "#F6C4D7")
         case .skyBlue: return Color(hex: "#B5DDF7")
         case .peach: return Color(hex: "#FFD7BD")
-        case .midnightBlue: return Color(hex: "#294D79")
-        case .butterYellow: return Color(hex: "#FBE9A2")
         }
     }
 
@@ -226,8 +196,6 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rosePink: return Color(hex: "#ECA0BF")
         case .skyBlue: return Color(hex: "#91C5EA")
         case .peach: return Color(hex: "#F5B39F")
-        case .midnightBlue: return Color(hex: "#3C6394")
-        case .butterYellow: return Color(hex: "#F4D36B")
         }
     }
 
@@ -239,8 +207,6 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rosePink: return Color(hex: "#39202C")
         case .skyBlue: return Color(hex: "#172D45")
         case .peach: return Color(hex: "#412B24")
-        case .midnightBlue: return Color(hex: "#F1F5FF")
-        case .butterYellow: return Color(hex: "#352B16")
         }
     }
 
@@ -252,13 +218,11 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rosePink: return .clear
         case .skyBlue: return .clear
         case .peach: return .clear
-        case .midnightBlue: return .clear
-        case .butterYellow: return .clear
         }
     }
 }
 
-// MARK: - Appearance Preference
+// Appearance Preference
 
 enum AppearancePreference: String, CaseIterable, Identifiable {
     case system = "System"
@@ -268,8 +232,6 @@ enum AppearancePreference: String, CaseIterable, Identifiable {
     case rosePink = "Rose Pink"
     case skyBlue = "Sky Blue"
     case peach = "Peach"
-    case midnightBlue = "Midnight Blue"
-    case butterYellow = "Butter Yellow"
 
     var id: String {
         rawValue
@@ -284,8 +246,6 @@ enum AppearancePreference: String, CaseIterable, Identifiable {
         case .rosePink: return .light
         case .skyBlue: return .light
         case .peach: return .light
-        case .midnightBlue: return .dark
-        case .butterYellow: return .light
         }
     }
 
@@ -298,11 +258,9 @@ enum AppearancePreference: String, CaseIterable, Identifiable {
         case .rosePink: return "heart.fill"
         case .skyBlue: return "cloud.fill"
         case .peach: return "sun.horizon.fill"
-        case .midnightBlue: return "moon.stars.fill"
-        case .butterYellow: return "star.fill"
         }
     }
-    
+
     var iconColor: Color {
         switch self {
         case .system: return Color(hex: "#85858F")
@@ -312,17 +270,16 @@ enum AppearancePreference: String, CaseIterable, Identifiable {
         case .rosePink: return Color(hex: "#E05D91")
         case .skyBlue: return Color(hex: "#559CD6")
         case .peach: return Color(hex: "#E58A68")
-        case .midnightBlue: return Color(hex: "#648BCB")
-        case .butterYellow: return Color(hex: "#D5A51D")
         }
     }
 }
 
-// MARK: - Theme ViewModel
+// Theme ViewModel
 
 @MainActor
 @Observable
 class ThemeViewModel {
+
     private var systemColorScheme: ColorScheme = .light
 
     private(set) var appearancePreference: AppearancePreference {
@@ -347,10 +304,6 @@ class ThemeViewModel {
             return .skyBlue
         case .peach:
             return .peach
-        case .midnightBlue:
-            return .midnightBlue
-        case .butterYellow:
-            return .butterYellow
         }
     }
 
@@ -381,10 +334,6 @@ class ThemeViewModel {
             appearancePreference = .skyBlue
         case .peach:
             appearancePreference = .peach
-        case .midnightBlue:
-            appearancePreference = .midnightBlue
-        case .butterYellow:
-            appearancePreference = .butterYellow
         }
     }
 }

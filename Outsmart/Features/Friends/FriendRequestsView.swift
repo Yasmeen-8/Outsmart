@@ -73,20 +73,19 @@ struct FriendRequestsView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 20) {
-                // MARK: - Header
+
                 Text("Friend Requests")
                     .font(.system(size: 30))
                     .fontWeight(.bold)
                     .foregroundStyle(theme.text)
+                    .padding(.top, -10)
 
-                // MARK: - Request Tabs
                 HStack(spacing: 10) {
                     tabButton(title: "Received (\(friendshipViewModel.incomingRequests.count))", tab: .received)
                     tabButton(title: "Sent (\(friendshipViewModel.outgoingRequests.count))", tab: .sent)
                 }
                 .padding(.horizontal, 25)
 
-                // MARK: - Requests List
                 if friendshipViewModel.hasLoadedFriendshipData {
                     ScrollViewReader { proxy in
                         ScrollView {
@@ -136,7 +135,7 @@ struct FriendRequestsView: View {
                         }
                     }
 
-                // MARK: - Error State
+
                 } else if !friendshipViewModel.errorMessage.isEmpty && !friendshipViewModel.isLoading {
                     VStack(spacing: 15) {
                         Image(systemName: "exclamationmark.circle")
@@ -195,8 +194,6 @@ struct FriendRequestsView: View {
                 friendshipToast
             }
         }
-
-        // MARK: - Initialization
         .task(id: auth.player?.id) {
             if managesFriendshipData {
                 await friendshipViewModel.initializeFriendshipData(auth: auth)
@@ -206,8 +203,6 @@ struct FriendRequestsView: View {
                 }
             }
         }
-
-        // MARK: - Cleanup
         .onDisappear {
             highlightedRequestID = nil
 
@@ -217,7 +212,7 @@ struct FriendRequestsView: View {
         }
     }
 
-    // MARK: - Reusable Tab Button
+
     private func tabButton(title: String, tab: FriendRequestTab) -> some View {
         Button {
             selectedTab = tab
@@ -235,7 +230,7 @@ struct FriendRequestsView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - Scroll and Highlight Request
+
     private func highlightTargetRequest(proxy: ScrollViewProxy) async {
         guard let targetRequestID = targetRequestID,
               isTargetRequestReady,
@@ -268,7 +263,6 @@ struct FriendRequestsView: View {
         }
     }
 
-    // MARK: - Unfriend Handling
     private func handleUnfriend(player: PublicProfile) {
         if let onUnfriend = onUnfriend {
             onUnfriend(player)
@@ -277,7 +271,7 @@ struct FriendRequestsView: View {
         }
     }
 
-    // MARK: - Unfriend Confirmation
+
     @ViewBuilder
     private var unfriendPopup: some View {
         if let player = friendToRemove {
@@ -306,7 +300,6 @@ struct FriendRequestsView: View {
         }
     }
 
-    // MARK: - Removal Loading
     @ViewBuilder
     private var removalLoadingView: some View {
         if isRemovingFriend {
@@ -314,7 +307,6 @@ struct FriendRequestsView: View {
         }
     }
 
-    // MARK: - Friendship Toast
     @ViewBuilder
     private var friendshipToast: some View {
         if managesFriendshipData && friendshipViewModel.showToast && !isRemovingFriend {

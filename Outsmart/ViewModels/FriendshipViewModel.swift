@@ -34,8 +34,6 @@ class FriendshipViewModel {
     private var listeningUserID: String?
 
 
-    // MARK: - Friendship Data
-
     var friends: [PublicProfile] = []
     var incomingRequests: [FriendRequest] = []
     var outgoingRequests: [FriendRequest] = []
@@ -45,8 +43,6 @@ class FriendshipViewModel {
     var requestProfiles: [String: PublicProfile] = [:]
 
 
-    // MARK: - Loading and Error States
-
     var isLoading = false
     var errorMessage = ""
 
@@ -55,33 +51,21 @@ class FriendshipViewModel {
 
     var hasLoadedFriendshipData = false
 
-
-    // MARK: - Toast Properties
-
     var toastMessage = ""
     var isToastSuccess = true
     var showToast = false
 
     private var toastTask: Task<Void, Never>? = nil
 
-
-    // MARK: - Real-Time Listeners
-
-    // Loads initial friendship data and starts listeners
     func initializeFriendshipData(auth: AuthViewModel) async {
 
-        guard !isLoading else {
-            return
-        }
-
+        guard !isLoading else { return }
+        
         stopListening()
 
         await loadFriendshipData(auth: auth)
 
-        guard hasLoadedFriendshipData,
-              !Task.isCancelled else {
-            return
-        }
+        guard hasLoadedFriendshipData, !Task.isCancelled else { return }
 
         startListening(auth: auth)
     }
@@ -367,9 +351,6 @@ class FriendshipViewModel {
     }
 
 
-    // MARK: - Toast
-
-    // Displays a toast and dismisses it after three seconds
     func triggerToast(message: String, isSuccess: Bool) {
 
         // Cancel the previous toast timer
@@ -393,8 +374,6 @@ class FriendshipViewModel {
         }
     }
 
-
-    // MARK: - Load Friendship Data
 
     // Loads all initial friendship data
     func loadFriendshipData(auth: AuthViewModel) async {
