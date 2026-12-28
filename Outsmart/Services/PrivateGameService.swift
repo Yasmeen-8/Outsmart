@@ -39,7 +39,7 @@ class PrivateGameService {
             code = generateCode()
         }
 
-        let hostPlayer = LobbyPlayer(id: host.id, username: host.username, profileImage: host.profileImage)
+        let hostPlayer = PrivateGamePlayer(id: host.id, username: host.username, profileImage: host.profileImage)
 
         let game = PrivateGame(
             code: code,
@@ -79,7 +79,7 @@ class PrivateGameService {
             throw PrivateGameError.full
         }
 
-        let lobbyPlayer = LobbyPlayer(id: player.id, username: player.username, profileImage: player.profileImage)
+        let lobbyPlayer = PrivateGamePlayer(id: player.id, username: player.username, profileImage: player.profileImage)
         let playerData = try Firestore.Encoder().encode(lobbyPlayer)
 
         try await games.document(game.id).updateData([
