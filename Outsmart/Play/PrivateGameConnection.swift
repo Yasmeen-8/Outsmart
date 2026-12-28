@@ -77,31 +77,14 @@ enum PrivateGameStage {
 enum PrivateGameSampleData {
     static let quizzes: [Quiz] = [
         Quiz(name: "World Challenge", ownerUsername: "Username"),
-        Quiz(name: "Quiz 2", ownerUsername: "Username"),
-        Quiz(name: "Quiz 3", ownerUsername: "Username"),
-        Quiz(name: "Quiz 4", ownerUsername: "Username"),
-        Quiz(name: "Quiz 5", ownerUsername: "Username"),
-        Quiz(name: "Quiz 6", ownerUsername: "Username")
     ]
 
     static let friends: [Friend] = [
         Friend(name: "Maya", username: "Username", level: 20, isOnline: true),
-        Friend(name: "Yasmeen", username: "Username", level: 14),
-        Friend(name: "Zaherah", username: "Username", level: 20),
-        Friend(name: "Nabaa", username: "Username", level: 1),
-        Friend(name: "Maya", username: "Username", level: 60, isOnline: true),
-        Friend(name: "Yasmeen", username: "Username", level: 20),
-        Friend(name: "Zaherah", username: "Username", level: 20),
-        Friend(name: "Maya", username: "Username", level: 20)
     ]
 
     static let players: [LobbyPlayer] = [
         LobbyPlayer(name: "Maya", status: .joined),
-        LobbyPlayer(name: "Yasmeen", status: .waiting),
-        LobbyPlayer(name: "Maya", status: .joined),
-        LobbyPlayer(name: "Zaherah", status: .waiting),
-        LobbyPlayer(name: "Nabaa", status: .waiting),
-        LobbyPlayer(name: "Zahra", status: .joined)
     ]
 }
 

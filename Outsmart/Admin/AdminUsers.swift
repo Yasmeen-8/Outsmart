@@ -1,18 +1,552 @@
-//
-//  AdminUsers.swift
-//  Outsmart
-//
-//  Created by Guest User on 24/12/2026.
-//
-
 import SwiftUI
+import Observation
+import FirebaseFirestore
+
+
+// Reads and updates players in the "players" collection for the admin side
+class AdminUserService {
+    private let db = Firestore.firestore()
+
+    private let playersCollection = "players"
+
+    // Listen for real-time changes in the players collection
+    func listenToPlayers(completion: @escaping (Result<[Player], Error>) -> Void) -> ListenerRegistration {
+        return db.collection(playersCollection)
+            .addSnapshotListener { snapshot, error in
+                if let error = error {
+                    completion(.failure(error))
+                    return
+                }
+
+                guard let snapshot = snapshot else { return }
+
+                // Read fields manually so documents missing a field don't break the whole list
+                let players = snapshot.documents.map { document in
+                    AdminUserService.player(from: document)
+                }
+                .sorted { $0.firstName.localizedCaseInsensitiveCompare($1.firstName) == .orderedAscending }
+
+                completion(.success(players))
+            }
+    }
+
+    // Ban or unban a player
+    func setBanned(userID: String, isBanned: Bool) async throws {
+        var data: [String: Any] = ["isBanned": isBanned]
+
+        // Clear any ban details when the player is unbanned
+        if !isBanned {
+            data["banReason"] = FieldValue.delete()
+            data["bannedUntil"] = FieldValue.delete()
+        }
+
+        try await db.collection(playersCollection).document(userID).updateData(data)
+    }
+
+    // Delete a player's document from the players collection
+    func deletePlayer(userID: String) async throws {
+        try await db.collection(playersCollection).document(userID).delete()
+    }
+
+    // Builds a Player from a Firestore document, falling back to defaults for missing fields
+    private static func player(from document: QueryDocumentSnapshot) -> Player {
+        let data = document.data()
+
+        var player = Player(
+            id: document.documentID,
+            username: data["username"] as? String ?? "unknown",
+            firstName: data["firstName"] as? String ?? "",
+            lastName: data["lastName"] as? String ?? "",
+            email: data["email"] as? String ?? "",
+            profileImage: data["profileImage"] as? String ?? "",
+            bio: data["bio"] as? String ?? ""
+        )
+
+        player.level = data["level"] as? Int ?? 1
+        player.points = data["points"] as? Int ?? 0
+        player.xp = data["xp"] as? Int ?? 0
+        player.friends = data["friends"] as? [String] ?? []
+        player.achievements = data["achievements"] as? [String] ?? []
+        player.unlockedProfileImages = data["unlockedProfileImages"] as? [String] ?? []
+        player.isBanned = data["isBanned"] as? Bool ?? false
+        player.banReason = data["banReason"] as? String
+        player.bannedUntil = (data["bannedUntil"] as? Timestamp)?.dateValue()
+        player.isPrivate = data["isPrivate"] as? Bool ?? false
+
+        return player
+    }
+}
+
+
+@MainActor
+@Observable
+class AdminUsersViewModel {
+    private let userService = AdminUserService()
+
+    @ObservationIgnored private var playersListener: ListenerRegistration?
+
+    var players: [Player] = []
+    var searchText = ""
+    var isLoading = false
+
+    // Players filtered by the search bar text (matches name or username)
+    var filteredPlayers: [Player] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return players }
+
+        return players.filter { player in
+            player.fullName.localizedCaseInsensitiveContains(query) ||
+            player.username.localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    // Returns the latest copy of a player so pushed pages stay in sync
+    func player(withID id: String) -> Player? {
+        return players.first { $0.id == id }
+    }
+
+    func startListening() {
+        guard playersListener == nil else { return }
+
+        isLoading = true
+        playersListener = userService.listenToPlayers { [weak self] result in
+            Task { @MainActor in
+                guard let self = self else { return }
+                self.isLoading = false
+
+                if case .success(let players) = result {
+                    self.players = players
+                }
+            }
+        }
+    }
+
+    func stopListening() {
+        playersListener?.remove()
+        playersListener = nil
+    }
+
+    // Toggles the ban state of a player
+    func toggleBan(_ player: Player) async {
+        isLoading = true
+        defer { isLoading = false }
+
+        do {
+            try await userService.setBanned(userID: player.id, isBanned: !player.isBanned)
+        } catch {
+            // The listener keeps the list unchanged if the update fails
+        }
+    }
+
+    // Deletes a player's document; the listener removes them from the list
+    func deletePlayer(_ player: Player) async {
+        isLoading = true
+        defer { isLoading = false }
+
+        do {
+            try await userService.deletePlayer(userID: player.id)
+        } catch {
+            // The listener keeps the list unchanged if the delete fails
+        }
+    }
+}
+
+extension Player {
+    // First and last name combined, used for display and search
+    var fullName: String {
+        return "\(firstName) \(lastName)".trimmingCharacters(in: .whitespaces)
+    }
+}
+
 
 struct AdminUsers: View {
+    @Environment(ThemeViewModel.self) private var themeViewModel
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var viewModel = AdminUsersViewModel()
+    @State private var playerToBan: Player?
+    @State private var playerToDelete: Player?
+    @State private var selectedPlayerID: String?
+
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
+
     var body: some View {
-        Text("Admin Control Users")
+        ZStack {
+            theme.background
+                .ignoresSafeArea()
+
+            VStack(spacing: 20) {
+                Text("Users")
+                    .font(.system(size: 30, weight: .bold))
+                    .foregroundStyle(theme.bodyText)
+
+                CategorySearchBar(text: $viewModel.searchText, placeholder: "Search Users")
+                    .padding(.horizontal, 25)
+
+                ScrollView {
+                    LazyVStack(spacing: 20) {
+                        if viewModel.filteredPlayers.isEmpty && !viewModel.isLoading {
+                            CategoryEmptyState(message: viewModel.searchText.isEmpty ? "No users yet." : "No users match your search.")
+                        } else {
+                            ForEach(viewModel.filteredPlayers) { player in
+                                AdminUserCard(
+                                    player: player,
+                                    onBan: { playerToBan = player },
+                                    onViewProfile: { selectedPlayerID = player.id },
+                                    onDelete: { playerToDelete = player }
+                                )
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 25)
+                    .padding(.bottom, 30)
+                }
+            }
+
+            // Ban / unban confirmation popup
+            if let player = playerToBan {
+                ConfirmationPopup(
+                    message: player.isBanned
+                        ? "Are you sure you want to unban @\(player.username)?"
+                        : "Are you sure you want to ban @\(player.username)?",
+                    confirmTitle: player.isBanned ? "Unban" : "Ban",
+                    onCancel: { playerToBan = nil },
+                    onConfirm: {
+                        playerToBan = nil
+                        Task { await viewModel.toggleBan(player) }
+                    }
+                )
+            }
+
+            // Delete user confirmation popup
+            if let player = playerToDelete {
+                ConfirmationPopup(
+                    message: "Are you sure you want to delete @\(player.username)? This can't be undone.",
+                    confirmTitle: "Delete",
+                    onCancel: { playerToDelete = nil },
+                    onConfirm: {
+                        playerToDelete = nil
+                        Task { await viewModel.deletePlayer(player) }
+                    }
+                )
+            }
+
+            if viewModel.isLoading {
+                CustomLoadingView()
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: playerToBan?.id)
+        .animation(.easeInOut(duration: 0.2), value: playerToDelete?.id)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                AdminBackButton { dismiss() }
+            }
+        }
+        .navigationDestination(item: $selectedPlayerID) { playerID in
+            AdminUserProfileView(viewModel: viewModel, playerID: playerID)
+        }
+        .onAppear {
+            viewModel.startListening()
+        }
+        .onDisappear {
+            // Keep listening while a user profile is pushed on top
+            if selectedPlayerID == nil {
+                viewModel.stopListening()
+            }
+        }
+    }
+}
+
+
+// A single user card in the users list
+struct AdminUserCard: View {
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
+    let player: Player
+    let onBan: () -> Void
+    let onViewProfile: () -> Void
+    let onDelete: () -> Void
+
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
+
+    var body: some View {
+        VStack(spacing: 15) {
+            HStack(alignment: .top, spacing: 15) {
+                AdminUserAvatar(imageName: player.profileImage, size: 75)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(player.fullName.isEmpty ? player.username : player.fullName)
+                        .font(.system(size: 24, weight: .medium))
+                        .foregroundStyle(theme.bodyText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+
+                    Text("@\(player.username)")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(theme.bodyText.opacity(0.8))
+
+                    if !player.bio.isEmpty {
+                        Text(player.bio)
+                            .font(.system(size: 13))
+                            .foregroundStyle(theme.bodyText)
+                            .lineLimit(2)
+                            .padding(.top, 8)
+                    }
+                }
+
+                Spacer(minLength: 0)
+            }
+
+            HStack(spacing: 10) {
+                Button(action: onBan) {
+                    AdminCardButtonLabel(title: player.isBanned ? "Unban user" : "Ban user")
+                }
+                .buttonStyle(.plain)
+
+                Button(action: onViewProfile) {
+                    AdminCardButtonLabel(title: "View profile")
+                }
+                .buttonStyle(.plain)
+
+                Button(action: onDelete) {
+                    AdminCardButtonLabel(title: "Delete user", isDestructive: true)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity)
+        .background(theme.rowHighlight)
+        .clipShape(RoundedRectangle(cornerRadius: 25))
+    }
+}
+
+// Capsule label used for the buttons on a user card
+struct AdminCardButtonLabel: View {
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
+    let title: String
+    var isDestructive: Bool = false
+
+    var body: some View {
+        Text(title)
+            .font(.system(size: 16, weight: .medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .foregroundStyle(isDestructive ? .white : themeViewModel.selectedTheme.buttonText)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 45)
+            .background(isDestructive ? Color.red : themeViewModel.selectedTheme.primary)
+            .clipShape(Capsule())
+    }
+}
+
+// Circular profile picture, falls back to a person icon when the player has no image
+struct AdminUserAvatar: View {
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
+    let imageName: String
+    var size: CGFloat = 75
+
+    var body: some View {
+        Group {
+            if !imageName.isEmpty, UIImage(named: imageName) != nil {
+                Image(imageName)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Image(systemName: "person.circle.fill")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(themeViewModel.selectedTheme.bodyText)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
+    }
+}
+
+
+// A player's profile as seen by the admin
+struct AdminUserProfileView: View {
+    @Environment(ThemeViewModel.self) private var themeViewModel
+    @Environment(\.dismiss) private var dismiss
+
+    var viewModel: AdminUsersViewModel
+    let playerID: String
+
+    @State private var showBanConfirmation = false
+
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
+
+    var body: some View {
+        ZStack {
+            theme.background
+                .ignoresSafeArea()
+
+            if let player = viewModel.player(withID: playerID) {
+                ScrollView {
+                    profileContent(for: player)
+                        .frame(maxWidth: 450)
+                        .padding(.horizontal, 25)
+                        .padding(.bottom, 30)
+                }
+
+                if showBanConfirmation {
+                    ConfirmationPopup(
+                        message: player.isBanned
+                            ? "Are you sure you want to unban @\(player.username)?"
+                            : "Are you sure you want to ban @\(player.username)?",
+                        confirmTitle: player.isBanned ? "Unban" : "Ban",
+                        onCancel: { showBanConfirmation = false },
+                        onConfirm: {
+                            showBanConfirmation = false
+                            Task { await viewModel.toggleBan(player) }
+                        }
+                    )
+                }
+            } else {
+                CategoryEmptyState(message: "This user could not be found.")
+            }
+
+            if viewModel.isLoading {
+                CustomLoadingView()
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: showBanConfirmation)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                AdminBackButton { dismiss() }
+            }
+        }
+    }
+
+    private func profileContent(for player: Player) -> some View {
+        VStack(spacing: 13) {
+            // Name
+            Text(player.fullName.isEmpty ? player.username : player.fullName)
+                .font(.system(size: 32))
+                .fontWeight(.bold)
+                .foregroundStyle(theme.bodyText)
+                .multilineTextAlignment(.center)
+
+            // Profile Picture
+            AdminUserAvatar(imageName: player.profileImage, size: 160)
+
+            // Username
+            Text("@\(player.username)")
+                .font(.system(size: 22))
+                .fontWeight(.semibold)
+                .foregroundStyle(theme.bodyText)
+
+            // Bio
+            if !player.bio.isEmpty {
+                Text(player.bio)
+                    .font(.system(size: 20))
+                    .foregroundStyle(theme.bodyText)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 20)
+            }
+
+            // Ban / unban button
+            CustomButton(title: player.isBanned ? "Unban" : "Ban", action: {
+                showBanConfirmation = true
+            }, width: 180)
+            .font(.system(size: 22, weight: .medium))
+            .padding(.vertical, 5)
+
+            // Level and XP
+            VStack(spacing: 10) {
+                HStack {
+                    Text("Level \(player.level)")
+
+                    Spacer()
+
+                    Text("\(player.xp)/100 XP")
+                }
+                .font(.system(size: 17))
+                .fontWeight(.semibold)
+                .foregroundStyle(theme.bodyText)
+
+                ProgressView(value: Double(min(max(player.xp, 0), 100)), total: 100)
+                    .tint(AppColors.lightBlue)
+                    .scaleEffect(x: 1, y: 2)
+            }
+
+            // Badges (same placeholders as the player's ProfileView)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Badges")
+                    .font(.system(size: 25))
+                    .fontWeight(.bold)
+                    .foregroundStyle(theme.text)
+
+                HStack(spacing: 30) {
+                    Image(systemName: "medal.fill")
+                    Image(systemName: "medal.fill")
+                    Image(systemName: "medal.fill")
+                }
+                .font(.system(size: 40))
+                .foregroundStyle(theme.secondaryText)
+                .frame(maxWidth: .infinity)
+                .padding(18)
+                .background(theme == .light ? Color.white.opacity(0.5) : theme.surface)
+                .cornerRadius(15)
+            }
+
+            // Quizzes
+            VStack(spacing: 5) {
+                Divider()
+
+                NavigationLink {
+                    AdminUserQuizzesView()
+                } label: {
+                    CustomRow(title: "Quizzes")
+                }
+                .buttonStyle(.plain)
+
+                Divider()
+            }
+            .padding(.top, 10)
+        }
+    }
+}
+
+
+// Placeholder page for a player's quizzes
+struct AdminUserQuizzesView: View {
+    @Environment(ThemeViewModel.self) private var themeViewModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack {
+            themeViewModel.selectedTheme.background
+                .ignoresSafeArea()
+
+            Text("Quizzes")
+                .font(.system(size: 30, weight: .bold))
+                .foregroundStyle(themeViewModel.selectedTheme.bodyText)
+        }
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                AdminBackButton { dismiss() }
+            }
+        }
     }
 }
 
 #Preview {
-    AdminUsers()
+    NavigationStack {
+        AdminUsers()
+    }
+    .environment(ThemeViewModel())
 }
