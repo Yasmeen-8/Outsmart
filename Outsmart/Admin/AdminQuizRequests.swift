@@ -7,6 +7,7 @@
 
 
 import SwiftUI
+import FirebaseCore
 
 //  Confirmation and Result Alerts
 
@@ -173,56 +174,58 @@ struct AdminQuizRequests: View {
 
 
     // Creates the confirmation and result alerts
-    private func makeAlert(
+    //   Creates the confirmation and result popups
+
+    @ViewBuilder
+    private func makePopup(
         _ item: QuizRequestAlert
-    ) -> Alert {
+    ) -> some View {
 
         switch item {
 
+        //   Approve or discard confirmation
+
         case .confirmation(let request, let approve):
 
-            return Alert(
-                title: Text(
-                    approve ? "Approve Quiz" : "Discard Quiz"
-                ),
+            CustomPopup(
+                title: approve ? "Approve Quiz" : "Discard Quiz",
 
-                message: Text(
-                    approve
+                message: approve
                     ? "Are you sure you want to approve and publish this quiz?"
-                    : "Are you sure you want to discard this quiz?"
-                ),
+                    : "Are you sure you want to discard this quiz?",
 
-                primaryButton: approve
+                primaryButtonText: approve ? "Approve" : "Discard",
+                secondaryButtonText: "Cancel",
 
-                ? .default(Text("Approve")) {
+                primaryAction: {
 
-                    Task {
-                        await reviewRequest(
-                            request: request,
-                            approve: true
-                        )
-                    }
-                }
-
-                : .destructive(Text("Discard")) {
+                    activeAlert = nil
 
                     Task {
                         await reviewRequest(
                             request: request,
-                            approve: false
+                            approve: approve
                         )
                     }
                 },
 
-                secondaryButton: .cancel()
+                secondaryAction: {
+                    activeAlert = nil
+                }
             )
+
+        //   Success and error popups
 
         case .message(let title, let message):
 
-            return Alert(
-                title: Text(title),
-                message: Text(message),
-                dismissButton: .default(Text("OK"))
+            CustomPopup(
+                title: title,
+                message: message,
+                primaryButtonText: "OK",
+
+                primaryAction: {
+                    activeAlert = nil
+                }
             )
         }
     }
@@ -425,15 +428,10 @@ struct AdminQuizRequests: View {
                         "Search requests",
                         text: $searchText
                     )
-                    .font(.system(size: 12))
-
-                    // Voice search can be connected later
-                    Image(systemName: "mic.fill")
-                        .foregroundStyle(.gray)
-                        .accessibilityHidden(true)
+                    .font(.system(size: 17))
                 }
                 .padding(10)
-                .frame(maxWidth: 190)
+                .frame(maxWidth: 360)
                 .background(AppColors.darkBeige)
                 .clipShape(Capsule())
             }
@@ -603,13 +601,27 @@ struct AdminQuizRequests: View {
         }
 
         // Displays confirmations and results
-        .alert(item: $activeAlert) { item in
-            makeAlert(item)
+        //   Prevents interaction with the page while a popup is open
+
+        .allowsHitTesting(activeAlert == nil)
+
+        //   Displays confirmations and results
+
+        .overlay {
+
+            if let item = activeAlert {
+                makePopup(item)
+            }
         }
     }
 }
 
 
 #Preview {
-    AdminQuizRequests()
+    if FirebaseApp.app() == nil {
+        FirebaseApp.configure()
+    }
+
+    return AdminQuizRequests()
+        .environment(ThemeViewModel())
 }

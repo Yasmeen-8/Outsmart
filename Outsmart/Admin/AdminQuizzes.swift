@@ -7,6 +7,7 @@
 
 import SwiftUI
 import AppIntents
+import FirebaseCore
 
 
 struct AdminQuizzes: View {
@@ -243,24 +244,18 @@ struct AdminQuizzes: View {
                 HStack(spacing: 10){
                     
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 18))
+                        .font(.system(size: 22))
                         .foregroundStyle(.black)
                     
                     TextField("Search Quizzes", text: $searchText)
-                        .font(.system(size: 14))
+                        .font(.system(size: 18))
                         .foregroundStyle(.black)
                     
-                    //  Microphone button
-                    Button(action: voiceSearch){
-                        
-                        Image(systemName: "mic.fill")
-                            .font(.system(size: 18))
-                            .foregroundStyle(.gray)
-                    }
+                
                 }
                 
                 .padding(.horizontal, 12)
-                .frame(width: 220, height: 35)
+                .frame(width: 340, height: 45)
                 .background(AppColors.darkBeige)
                 .clipShape(Capsule())
             }
@@ -327,30 +322,57 @@ struct AdminQuizzes: View {
         
         //  Delete confirmation
         
-        .alert("Delete Quiz", isPresented: $showDeleteAlert){
-            
-            Button("Cancel", role: .cancel){
-                selectedQuiz = nil
+        //   Prevents interaction with the page while a popup is open
+
+        .allowsHitTesting(!showDeleteAlert && !showError)
+
+        //   Displays the custom popups
+
+        .overlay {
+
+            if showDeleteAlert {
+
+                CustomPopup(
+                    title: "Delete Quiz",
+                    message: "Are you sure you want to delete this quiz?",
+                    primaryButtonText: "Delete",
+                    secondaryButtonText: "Cancel",
+
+                    primaryAction: {
+                        showDeleteAlert = false
+                        deleteQuiz()
+                    },
+
+                    secondaryAction: {
+                        showDeleteAlert = false
+                        selectedQuiz = nil
+                    }
+                )
+
+            } else if showError {
+
+                CustomPopup(
+                    title: "Error",
+                    message: errorMessage,
+                    primaryButtonText: "OK",
+
+                    primaryAction: {
+                        showError = false
+                    }
+                )
             }
-            
-            Button("Delete", role: .destructive){
-                deleteQuiz()
-            }
-        } message: {
-            
-            Text("Are you sure you want to delete this quiz?")
         }
         
-        .alert("Error", isPresented: $showError) {
-            Button("OK", role: .cancel) { }
-        } message: {
-            Text(errorMessage)
-        }
     }
 }
 
 
 
 #Preview {
-    AdminQuizzes()
+    if FirebaseApp.app() == nil {
+        FirebaseApp.configure()
+    }
+
+    return AdminQuizzes()
+        .environment(ThemeViewModel())
 }
