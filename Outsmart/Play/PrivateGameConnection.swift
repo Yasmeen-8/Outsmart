@@ -58,7 +58,7 @@ enum JoinStatus {
     case waiting
 }
 
-struct ConnectionLobbyPlayer: Identifiable, Hashable {
+struct LobbyPlayer: Identifiable, Hashable {
     let id = UUID()
     var name: String
     var status: JoinStatus
@@ -77,31 +77,14 @@ enum PrivateGameStage {
 enum PrivateGameSampleData {
     static let quizzes: [Quiz] = [
         Quiz(name: "World Challenge", ownerUsername: "Username"),
-        Quiz(name: "Quiz 2", ownerUsername: "Username"),
-        Quiz(name: "Quiz 3", ownerUsername: "Username"),
-        Quiz(name: "Quiz 4", ownerUsername: "Username"),
-        Quiz(name: "Quiz 5", ownerUsername: "Username"),
-        Quiz(name: "Quiz 6", ownerUsername: "Username")
     ]
 
     static let friends: [Friend] = [
         Friend(name: "Maya", username: "Username", level: 20, isOnline: true),
-        Friend(name: "Yasmeen", username: "Username", level: 14),
-        Friend(name: "Zaherah", username: "Username", level: 20),
-        Friend(name: "Nabaa", username: "Username", level: 1),
-        Friend(name: "Maya", username: "Username", level: 60, isOnline: true),
-        Friend(name: "Yasmeen", username: "Username", level: 20),
-        Friend(name: "Zaherah", username: "Username", level: 20),
-        Friend(name: "Maya", username: "Username", level: 20)
     ]
 
-    static let players: [ConnectionLobbyPlayer] = [
-        ConnectionLobbyPlayer(name: "Maya", status: .joined),
-        ConnectionLobbyPlayer(name: "Yasmeen", status: .waiting),
-        ConnectionLobbyPlayer(name: "Maya", status: .joined),
-        ConnectionLobbyPlayer(name: "Zaherah", status: .waiting),
-        ConnectionLobbyPlayer(name: "Nabaa", status: .waiting),
-        ConnectionLobbyPlayer(name: "Zahra", status: .joined)
+    static let players: [LobbyPlayer] = [
+        LobbyPlayer(name: "Maya", status: .joined),
     ]
 }
 
@@ -111,7 +94,7 @@ struct PrivateGameConnection: View {
     // Inputs (all editable from the call site)
     var quizzes: [Quiz] = PrivateGameSampleData.quizzes
     var friends: [Friend] = PrivateGameSampleData.friends
-    var players: [ConnectionLobbyPlayer] = PrivateGameSampleData.players
+    var players: [LobbyPlayer] = PrivateGameSampleData.players
     var hostName = "Yasmeen"
     var invitationCode = "3729921"
 
@@ -299,7 +282,7 @@ struct LobbyScreen: View {
     let role: Role
     let hostName: String
     let invitationCode: String
-    let players: [ConnectionLobbyPlayer]
+    let players: [LobbyPlayer]
     var onBack: () -> Void
     var onStart: () -> Void
 
@@ -568,7 +551,7 @@ struct AvatarCircle: View {
 
 /// Lobby avatar with a joined / waiting badge and the player's name underneath.
 struct PlayerAvatar: View {
-    let player: ConnectionLobbyPlayer
+    let player: LobbyPlayer
     var size: CGFloat = PrivateGameTheme.playerAvatarSize
 
     var body: some View {
