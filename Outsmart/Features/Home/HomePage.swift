@@ -20,6 +20,7 @@ struct HomePage: View {
     ]
 
     let UserName: String
+    @State private var showPrivateGame = false
     
     @State private var showCreateQuiz = false
 
@@ -78,8 +79,8 @@ struct HomePage: View {
                 .buttonStyle(PlayButtonStyle(backgroundColor: theme.gameButtonRed))
 
                 // PLAY A PRIVATE GAME
-                Button {
-                    // Take to the Private Game page
+                Button(){
+                    showPrivateGame = true
                 } label: {
                     VStack {
                         Text("👥")
@@ -140,6 +141,9 @@ struct HomePage: View {
         .fullScreenCover(isPresented: $showCreateQuiz) {
             CreatingAQuiz()
         }
+       .fullScreenCover(isPresented: $showPrivateGame) {
+    PrivateGameView()
+} 
     }
 }
 
