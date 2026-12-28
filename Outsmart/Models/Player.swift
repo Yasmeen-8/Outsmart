@@ -30,4 +30,6 @@ struct Player: Identifiable, Codable {
     var isBanned: Bool = false
     var banReason: String?
     var bannedUntil: Date?
+    
+    var isPrivate: Bool = false
 }

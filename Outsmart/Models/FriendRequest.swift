@@ -12,6 +12,7 @@ enum FriendRequestStatus: String, Codable {
     case accepted
     case declined
     case cancelled
+    case removed
 }
 
 struct FriendRequest: Identifiable, Codable {

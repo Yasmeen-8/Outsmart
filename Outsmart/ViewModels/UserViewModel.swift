@@ -11,14 +11,12 @@ import Observation
 @MainActor
 @Observable
 class UserViewModel {
-
     private let userService = UserService()
 
     var isLoading = false
     var errorMessage = ""
 
     func updateProfile(auth: AuthViewModel, firstName: String, lastName: String, username: String, bio: String, profileImage: String) async {
-
         guard let player = auth.player else {
             errorMessage = "Player not found."
             return
@@ -35,7 +33,29 @@ class UserViewModel {
             auth.player?.username = username
             auth.player?.bio = bio
             auth.player?.profileImage = profileImage
+        } catch {
+            errorMessage = error.localizedDescription
+        }
 
+        isLoading = false
+    }
+
+    // Change account privacy
+    func updatePrivacy(auth: AuthViewModel, isPrivate: Bool) async {
+        guard let player = auth.player else {
+            errorMessage = "Player not found."
+            return
+        }
+
+        isLoading = true
+        errorMessage = ""
+
+        do {
+            try await userService.updatePrivacy(userID: player.id, isPrivate: isPrivate)
+
+            if auth.player?.id == player.id {
+                auth.player?.isPrivate = isPrivate
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
