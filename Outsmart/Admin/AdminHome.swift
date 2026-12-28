@@ -16,6 +16,8 @@ struct AdminHome: View {
 
     @State private var showQuizzes = false
     @State private var showQuizRequests = false
+    @State private var showCategoriesPage = false
+    @State private var showUsersPage = false
     @State private var showLogoutPopup = false
 
     private var theme: AppTheme {
@@ -50,13 +52,11 @@ struct AdminHome: View {
 
             HStack {
 
-                // Temporary statistics number
                 Text("7,932")
                     .font(.system(size: 14, weight: .semibold))
 
                 Spacer()
 
-                // Temporary statistics percentage
                 Text("+15.0%")
                     .font(.system(size: 13, weight: .semibold))
             }
@@ -80,13 +80,11 @@ struct AdminHome: View {
 
         HStack(spacing: 10) {
 
-            // Menu icon
             Image(systemName: icon)
                 .font(.system(size: 20))
                 .foregroundStyle(theme.bodyText)
                 .frame(width: 25)
 
-            // Menu title
             Text(title)
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(theme.bodyText)
@@ -95,7 +93,6 @@ struct AdminHome: View {
 
             Spacer(minLength: 5)
 
-            // Enter button
             Button(action: action) {
 
                 Text("Enter")
@@ -119,6 +116,7 @@ struct AdminHome: View {
     }
 
     private func openCategories() {
+        showCategoriesPage = true
     }
 
     private func openQuizzes() {
@@ -130,7 +128,7 @@ struct AdminHome: View {
     }
 
     private func openUsers() {
-        // Open Users page later
+        showUsersPage = true
     }
 
     private func logout() {
@@ -172,13 +170,11 @@ struct AdminHome: View {
                 VStack(spacing: 12) {
 
                     HStack(spacing: 12) {
-
                         statisticsCard(title: "Users")
                         statisticsCard(title: "Quizzes hosted")
                     }
 
                     HStack(spacing: 12) {
-
                         statisticsCard(title: "Quiz requests")
                         statisticsCard(title: "Quizzes played")
                     }
@@ -249,13 +245,23 @@ struct AdminHome: View {
         .background(theme.background.ignoresSafeArea())
         .tint(theme.text)
         .disabled(showLogoutPopup)
-        .fullScreenCover(isPresented: $showQuizzes) {
 
+        .fullScreenCover(isPresented: $showQuizzes) {
             AdminQuizzes()
         }
-        .fullScreenCover(isPresented: $showQuizRequests) {
 
+        .fullScreenCover(isPresented: $showQuizRequests) {
             AdminQuizRequests()
+        }
+
+        // Categories and users navigation
+
+        .navigationDestination(isPresented: $showCategoriesPage) {
+            AdminCategory()
+        }
+
+        .navigationDestination(isPresented: $showUsersPage) {
+            AdminUsers()
         }
 
         // Logout confirmation popup
