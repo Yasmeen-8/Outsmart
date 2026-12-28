@@ -18,6 +18,8 @@ struct AdminQuizzes: View {
     
     @Environment(\.dismiss) private var dismiss
     
+    @State private var previewQuiz: AdminQuizItem? = nil
+    
     @State private var searchText = ""
     @State private var showDeleteAlert = false
     @State private var selectedQuiz: AdminQuizItem? = nil
@@ -102,7 +104,7 @@ struct AdminQuizzes: View {
 
        // Opens the quiz details page
        private func viewQuiz(quiz: AdminQuizItem) {
-           // Connect to the Quiz Details page later
+           previewQuiz = quiz
        }
 
        // Opens the Create Quiz page
@@ -113,11 +115,6 @@ struct AdminQuizzes: View {
        // Opens the filter options
        private func filterQuizzes() {
            // Add filter functionality later
-       }
-
-       // Activates voice search
-       private func voiceSearch() {
-           // Add microphone functionality later
        }
 
     
@@ -318,6 +315,12 @@ struct AdminQuizzes: View {
             }
         ) {
             CreatingAQuizAdmin()
+        }
+        
+        // Opens the selected published quiz
+        .fullScreenCover(item: $previewQuiz) { quiz in
+
+            AdminQuizPreview(quiz: quiz)
         }
         
         //  Delete confirmation

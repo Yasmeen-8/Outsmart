@@ -480,63 +480,24 @@ struct AdminQuizRequests: View {
 
     //  Quiz Preview UI
 
+    // Displays the selected quiz request
     private func quizPreview(
         request: QuizRequest
     ) -> some View {
 
-        VStack(spacing: 15) {
+        AdminQuizPreview(
+            quiz: request.quiz,
+            playerName: request.playerName,
+            showHeader: false,
+            onApprove: {
 
-            VStack(spacing: 5) {
+                confirmApprove(request: request)
+            },
+            onDiscard: {
 
-                Text(request.quiz.title)
-                    .font(.title2.bold())
-
-                Text(request.playerName)
-                    .font(.subheadline)
-                    .foregroundStyle(.gray)
+                confirmDiscard(request: request)
             }
-            .foregroundStyle(.black)
-
-            // Displays all submitted questions
-            ScrollView(showsIndicators: false) {
-
-                VStack(spacing: 15) {
-
-                    ForEach(
-                        request.quiz.questions.indices,
-                        id: \.self
-                    ) { index in
-
-                        questionCard(
-                            question: request.quiz.questions[index],
-                            number: index + 1
-                        )
-                    }
-                }
-                .padding(1)
-                .padding(.bottom, 10)
-            }
-
-            // Approve and Discard buttons
-            HStack(spacing: 15) {
-
-                actionButton(
-                    title: "Approve",
-                    color: AppColors.darkRed
-                ) {
-                    confirmApprove(request: request)
-                }
-
-                actionButton(
-                    title: "Discard",
-                    color: AppColors.grayishPurple
-                ) {
-                    confirmDiscard(request: request)
-                }
-            }
-            .padding(.horizontal, 25)
-            .padding(.bottom, 10)
-        }
+        )
     }
 
 
