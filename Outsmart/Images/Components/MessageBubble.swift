@@ -8,8 +8,8 @@
 import SwiftUI
 
 struct MessageBubble: View {
-
     @Environment(ThemeViewModel.self) private var themeViewModel
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     let message: ChatMessage
     let isSentByMe: Bool
@@ -18,33 +18,34 @@ struct MessageBubble: View {
         return themeViewModel.selectedTheme
     }
 
+    private var maximumBubbleWidth: CGFloat {
+        return sizeClass == .regular ? 400 : 280
+    }
+
     var body: some View {
         HStack {
-
             if isSentByMe {
-                Spacer(minLength: 60)
+                Spacer(minLength: 44)
             }
 
-            VStack(alignment: .trailing, spacing: 5) {
+            VStack(alignment: isSentByMe ? .trailing : .leading, spacing: 5) {
                 Text(message.text)
                     .font(.system(size: 16))
                     .foregroundStyle(isSentByMe ? theme.buttonText : theme.bodyText)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text(message.createdAt, format: .dateTime.hour().minute())
-                    .font(.system(size: 11))
-                    .foregroundStyle(isSentByMe ? theme.buttonText.opacity(0.8) : theme.secondaryText)
+                Text(message.createdAt, style: .time)
+                    .font(.system(size: 10))
+                    .foregroundStyle(isSentByMe ? theme.buttonText.opacity(0.7) : theme.secondaryText)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(isSentByMe ? theme.primary : theme.surface)
             .clipShape(RoundedRectangle(cornerRadius: 18))
-            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: maximumBubbleWidth, alignment: isSentByMe ? .trailing : .leading)
 
             if !isSentByMe {
-                Spacer(minLength: 60)
+                Spacer(minLength: 44)
             }
         }
         .padding(.horizontal, 16)

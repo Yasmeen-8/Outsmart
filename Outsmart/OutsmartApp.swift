@@ -115,8 +115,7 @@ struct OutsmartApp: App {
                     notificationViewModel.stopListening()
                 }
             }
-            .task(id: auth.player?.id) {
-
+            .task(id: auth.player?.id == auth.userID ? auth.userID : nil) {
                 if let playerID = auth.player?.id, playerID == auth.userID {
                     conversationsViewModel.startListening(userID: playerID)
                 } else {

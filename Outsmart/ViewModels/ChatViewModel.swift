@@ -28,6 +28,7 @@ class ChatViewModel {
 
     func startListening(userID: String, friendID: String) {
         let conversationID = chatService.getConversationID(userID: userID, friendID: friendID)
+
         guard listeningConversationID != conversationID else { return }
 
         stopListening()
@@ -35,7 +36,6 @@ class ChatViewModel {
         let currentListenerID = UUID()
         listenerID = currentListenerID
         listeningConversationID = conversationID
-
         messages = []
         isLoading = true
         errorMessage = ""
@@ -50,14 +50,23 @@ class ChatViewModel {
                 case .success(let messages):
                     self.messages = messages
                     self.errorMessage = ""
+
                 case .failure(let error):
                     self.errorMessage = error.localizedDescription
-                    self.stopListening()
+
+                    if !(error is DecodingError) {
+                        self.stopListening()
+                    }
                 }
             }
         }
     }
-    
+
+    func retryListening(userID: String, friendID: String) {
+        stopListening()
+        startListening(userID: userID, friendID: friendID)
+    }
+
     func markLatestMessageAsRead(userID: String, friendID: String) async {
         guard let currentListenerID = listenerID else { return }
         guard listeningConversationID == chatService.getConversationID(userID: userID, friendID: friendID) else { return }
@@ -100,7 +109,7 @@ class ChatViewModel {
         isMarkingAsRead = false
         isLoading = false
     }
-    
+
     func sendMessage(userID: String, friendID: String) async {
         let text = messageText.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -115,7 +124,6 @@ class ChatViewModel {
 
         do {
             try await chatService.sendMessage(senderID: userID, receiverID: friendID, text: text)
-
             messageText = ""
         } catch {
             errorMessage = error.localizedDescription

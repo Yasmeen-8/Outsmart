@@ -12,7 +12,6 @@ import FirebaseFirestore
 @MainActor
 @Observable
 class ConversationsViewModel {
-
     private let chatService = ChatService()
 
     @ObservationIgnored private var conversationsListener: ListenerRegistration?
@@ -21,8 +20,9 @@ class ConversationsViewModel {
 
     var conversations: [ChatConversation] = []
     var isLoading = false
+    var hasLoadedConversations = false
     var errorMessage = ""
-    
+
     func startListening(userID: String) {
         guard listeningUserID != userID else { return }
 
@@ -43,29 +43,35 @@ class ConversationsViewModel {
                 switch result {
                 case .success(let conversations):
                     self.conversations = conversations.sorted { $0.lastMessageAt > $1.lastMessageAt }
+                    self.hasLoadedConversations = true
                     self.errorMessage = ""
+
                 case .failure(let error):
-                    self.stopListening()
+                    self.hasLoadedConversations = false
+
+                    if !(error is DecodingError) {
+                        self.stopListening()
+                    }
+
                     self.errorMessage = error.localizedDescription
                 }
             }
         }
     }
-    
+
     func hasUnreadMessages(userID: String, friendID: String) -> Bool {
         guard let conversation = getConversation(userID: userID, friendID: friendID) else { return false }
-
         guard conversation.lastSenderID != userID else { return false }
 
         return conversation.lastReadMessageIDs?[userID] != conversation.lastMessageID
     }
-    
+
     func unreadCount(userID: String, friendIDs: [String]) -> Int {
         return friendIDs.filter { friendID in
             hasUnreadMessages(userID: userID, friendID: friendID)
         }.count
     }
-    
+
     func stopListening() {
         conversationsListener?.remove()
         conversationsListener = nil
@@ -73,11 +79,29 @@ class ConversationsViewModel {
         listeningUserID = nil
         conversations = []
         isLoading = false
+        hasLoadedConversations = false
         errorMessage = ""
     }
-    
+
     func getConversation(userID: String, friendID: String) -> ChatConversation? {
         let conversationID = chatService.getConversationID(userID: userID, friendID: friendID)
-        return conversations.first { $0.id == conversationID }
+
+        guard let conversation = conversations.first(where: { $0.id == conversationID }) else { return nil }
+
+        if let deletedAt = conversation.deletedAtByUser?[userID],
+           conversation.lastMessageAt <= deletedAt {
+            return nil
+        }
+
+        return conversation
+    }
+
+    func getDeletionDate(userID: String, friendID: String) -> Date? {
+        let conversationID = chatService.getConversationID(userID: userID, friendID: friendID)
+        return conversations.first { $0.id == conversationID }?.deletedAtByUser?[userID]
+    }
+
+    func deleteConversation(userID: String, friendID: String) async throws {
+        try await chatService.deleteConversation(userID: userID, friendID: friendID)
     }
 }
