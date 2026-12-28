@@ -30,7 +30,7 @@ final class AIQuizService {
         
         // JSON mode helps the AI return data that can be decoded.
         model = ai.generativeModel(
-            modelName: "gemini-3.8-flash",
+            modelName: "gemini-3.5-flash-lite",
             generationConfig: GenerationConfig(
                 responseMIMEType: "application/json"
             )
