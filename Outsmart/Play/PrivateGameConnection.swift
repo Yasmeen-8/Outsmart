@@ -58,7 +58,7 @@ enum JoinStatus {
     case waiting
 }
 
-struct LobbyPlayer: Identifiable, Hashable {
+struct ConnectionLobbyPlayer: Identifiable, Hashable {
     let id = UUID()
     var name: String
     var status: JoinStatus
@@ -95,13 +95,13 @@ enum PrivateGameSampleData {
         Friend(name: "Maya", username: "Username", level: 20)
     ]
 
-    static let players: [LobbyPlayer] = [
-        LobbyPlayer(name: "Maya", status: .joined),
-        LobbyPlayer(name: "Yasmeen", status: .waiting),
-        LobbyPlayer(name: "Maya", status: .joined),
-        LobbyPlayer(name: "Zaherah", status: .waiting),
-        LobbyPlayer(name: "Nabaa", status: .waiting),
-        LobbyPlayer(name: "Zahra", status: .joined)
+    static let players: [ConnectionLobbyPlayer] = [
+        ConnectionLobbyPlayer(name: "Maya", status: .joined),
+        ConnectionLobbyPlayer(name: "Yasmeen", status: .waiting),
+        ConnectionLobbyPlayer(name: "Maya", status: .joined),
+        ConnectionLobbyPlayer(name: "Zaherah", status: .waiting),
+        ConnectionLobbyPlayer(name: "Nabaa", status: .waiting),
+        ConnectionLobbyPlayer(name: "Zahra", status: .joined)
     ]
 }
 
@@ -111,7 +111,7 @@ struct PrivateGameConnection: View {
     // Inputs (all editable from the call site)
     var quizzes: [Quiz] = PrivateGameSampleData.quizzes
     var friends: [Friend] = PrivateGameSampleData.friends
-    var players: [LobbyPlayer] = PrivateGameSampleData.players
+    var players: [ConnectionLobbyPlayer] = PrivateGameSampleData.players
     var hostName = "Yasmeen"
     var invitationCode = "3729921"
 
@@ -299,7 +299,7 @@ struct LobbyScreen: View {
     let role: Role
     let hostName: String
     let invitationCode: String
-    let players: [LobbyPlayer]
+    let players: [ConnectionLobbyPlayer]
     var onBack: () -> Void
     var onStart: () -> Void
 
@@ -568,7 +568,7 @@ struct AvatarCircle: View {
 
 /// Lobby avatar with a joined / waiting badge and the player's name underneath.
 struct PlayerAvatar: View {
-    let player: LobbyPlayer
+    let player: ConnectionLobbyPlayer
     var size: CGFloat = PrivateGameTheme.playerAvatarSize
 
     var body: some View {
