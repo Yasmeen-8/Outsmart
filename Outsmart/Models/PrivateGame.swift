@@ -9,7 +9,7 @@
 
 import Foundation
 
-struct LobbyPlayer: Identifiable, Codable, Hashable {
+struct PrivateGamePlayer: Identifiable, Codable, Hashable {
     let id: String
     var username: String
     var profileImage: String
@@ -28,7 +28,7 @@ struct PrivateGame: Identifiable, Codable {
     var quizTitle: String
     var maxPlayers: Int = 8
     var status: PrivateGameStatus = .waiting
-    var players: [LobbyPlayer] = []
+    var players: [PrivateGamePlayer] = []
     var createdAt: Date = Date()
 
     var isFull: Bool {
