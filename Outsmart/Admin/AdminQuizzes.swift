@@ -24,6 +24,9 @@ struct AdminQuizzes: View {
     @State private var showDeleteAlert = false
     @State private var selectedQuiz: AdminQuizItem? = nil
 
+    // Stores the quiz selected for editing
+    @State private var editingQuiz: AdminQuizItem? = nil
+    
     // Stores quizzes retrieved from Firebase
     @State private var quizzes: [AdminQuizItem] = []
 
@@ -99,8 +102,7 @@ struct AdminQuizzes: View {
 
        // Opens the Edit Quiz page
        private func editQuiz(quiz: AdminQuizItem) {
-           // Connect to the Edit Quiz page later
-       }
+           editingQuiz = quiz       }
 
        // Opens the quiz details page
        private func viewQuiz(quiz: AdminQuizItem) {
@@ -322,6 +324,21 @@ struct AdminQuizzes: View {
 
             AdminQuizPreview(quiz: quiz)
         }
+        
+        // Opens the Edit Quiz page
+        .fullScreenCover(
+            item: $editingQuiz,
+            onDismiss: {
+
+                Task {
+                    await loadQuizzes()
+                }
+            }
+        ) { quiz in
+
+            AdminEditQuiz(quiz: quiz)
+        }
+        
         
         //  Delete confirmation
         
