@@ -20,6 +20,8 @@ struct AdminHome: View {
     @State private var showCategoriesPage = false
     @State private var showUsersPage = false
     @State private var showLogoutPopup = false
+    
+    @State private var showReportsPage = false
 
 
     // Creates a statistics card with temporary values
@@ -122,8 +124,7 @@ struct AdminHome: View {
     }
 
     private func openReports() {
-        // Open Reports and Feedback page later
-    }
+        showReportsPage = true    }
 
     private func openUsers() {
         showUsersPage = true
@@ -250,6 +251,11 @@ struct AdminHome: View {
 
         .fullScreenCover(isPresented: $showQuizRequests) {
             AdminQuizRequests()
+        }
+        
+        .fullScreenCover(isPresented: $showReportsPage) {
+
+            AdminReports()
         }
 
         // Categories and users navigation
