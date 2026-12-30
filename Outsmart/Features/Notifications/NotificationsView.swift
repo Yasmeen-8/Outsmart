@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import FirebaseCore
 
 struct NotificationsView: View {
     @Environment(AuthViewModel.self) private var auth
@@ -30,6 +29,13 @@ struct NotificationsView: View {
     private let friendshipService = FriendshipService()
 
     let notificationViewModel: NotificationViewModel
+    
+    @Binding var selectedNotification: Notification?
+
+    init(notificationViewModel: NotificationViewModel, selectedNotification: Binding<Notification?> = .constant(nil)) {
+        self.notificationViewModel = notificationViewModel
+        self._selectedNotification = selectedNotification
+    }
 
     private var theme: AppTheme {
         return themeViewModel.selectedTheme
@@ -56,17 +62,17 @@ struct NotificationsView: View {
                 theme.background.ignoresSafeArea()
 
                 VStack(spacing: 20) {
-                    // MARK: - Header
+
                     Text("Notifications")
                         .font(.system(size: 30, weight: .bold))
                         .foregroundStyle(theme.text)
                         .frame(maxWidth: .infinity, alignment: .center)
 
-                    // MARK: - Loading State
+
                     if notificationViewModel.isLoading {
                         CustomLoadingView(isFullScreen: true)
 
-                    // MARK: - Error State
+                        
                     } else if !notificationViewModel.errorMessage.isEmpty {
                         VStack(spacing: 15) {
                             Image(systemName: "exclamationmark.triangle")
@@ -190,6 +196,20 @@ struct NotificationsView: View {
             .task {
                 newNotificationIDs = unreadNotificationIDs
                 await notificationViewModel.openNotificationsPage()
+            }
+            .task(id: selectedNotification?.id) {
+                guard let notification = selectedNotification else { return }
+                switch notification.type {
+                case .friendRequest:
+                    await handleFriendRequestNotification(notification: notification)
+                case .friendRequestAccepted:
+                    await handleAcceptedRequestNotification(notification: notification)
+                default:
+                    break
+                }
+                if selectedNotification?.id == notification.id {
+                    selectedNotification = nil
+                }
             }
 
             // MARK: - Newly Received Notifications

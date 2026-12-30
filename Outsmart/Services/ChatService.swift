@@ -96,21 +96,23 @@ class ChatService {
             }
     }
     
-    func listenToConversations(userID: String, completion: @escaping (Result<[ChatConversation], Error>) -> Void) -> ListenerRegistration {
+    func listenToConversations(userID: String, completion: @escaping (Result<([ChatConversation], Bool), Error>) -> Void) -> ListenerRegistration {
         return db.collection("conversations")
             .whereField("participantIDs", arrayContains: userID)
-            .addSnapshotListener { snapshot, error in
+            .addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
                 if let error = error {
                     completion(.failure(error))
                     return
                 }
 
-                do {
-                    let conversations = try snapshot?.documents.map { document in
-                        try document.data(as: ChatConversation.self, with: .estimate)
-                    } ?? []
+                guard let snapshot = snapshot else { return }
 
-                    completion(.success(conversations))
+                do {
+                    let conversations = try snapshot.documents.map { document in
+                        try document.data(as: ChatConversation.self, with: .estimate)
+                    }
+
+                    completion(.success((conversations, snapshot.metadata.isFromCache)))
                 } catch {
                     completion(.failure(error))
                 }

@@ -10,6 +10,7 @@ import SwiftUI
 struct AIChatBot: View { //   Start of stack
     
     @Environment(\.dismiss) private var dismiss
+    @Environment(ThemeViewModel.self) private var themeViewModel
     
     @State private var prompt = ""
     @State private var messages: [AIChatMessage] = []
@@ -26,6 +27,10 @@ struct AIChatBot: View { //   Start of stack
     //   Sends generated questions back to the CreatingAQuiz page
     var onAddedQuestions: ([QuizQuestion]) -> Void
     
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
+    
     var body: some View { //   Start of stack
         
         VStack(spacing: 0){ //   Start of stack
@@ -36,7 +41,7 @@ struct AIChatBot: View { //   Start of stack
                 ZStack{
                     Text("AI ChatBot")
                         .font(.system(size: 28, weight: .bold))
-                        .foregroundStyle(.black)
+                        .foregroundStyle(theme.text)
                     
                     HStack{ //   Start of stack
                         
@@ -68,12 +73,12 @@ struct AIChatBot: View { //   Start of stack
                             
                             Text("Hello! I'm your outsmart AI assistnat.")
                                 .font(.system(size: 17))
-                                .foregroundStyle(.gray)
+                                .foregroundStyle(theme.secondaryText)
                                 .padding(.top, 20)
                             
                             Text("I can help you create quizzes or individual questions. Hust tell me what topic  you want!")
                                 .font(.system(size: 15))
-                                .foregroundStyle(.gray)
+                                .foregroundStyle(theme.secondaryText)
                         }
                         
                         ForEach(messages){ message in
@@ -89,8 +94,8 @@ struct AIChatBot: View { //   Start of stack
                                     .padding(14)
                                     .background(
                                         message.isUser
-                                        ? Color.white
-                                        : Color.white.opacity(0.65)
+                                        ? theme.rowHighlight
+                                        : theme.surface
                                     )
                                 
                                     .clipShape(RoundedRectangle(cornerRadius: 15)
@@ -107,6 +112,7 @@ struct AIChatBot: View { //   Start of stack
                             HStack(spacing: 10){
                                 
                                 ProgressView()
+                                    .tint(theme.text)
                                 
                                 Text("Generating")
                                     .font(.system(size: 15))
@@ -149,7 +155,7 @@ struct AIChatBot: View { //   Start of stack
                                         .foregroundStyle(.white)
                                         .frame(maxWidth: .infinity)
                                         .padding()
-                                        .background(AppColors.darkRed)
+                                        .background(theme.primary)
                                         .clipShape(Capsule())
                                 }
                                 
@@ -157,7 +163,7 @@ struct AIChatBot: View { //   Start of stack
                             }
                             
                             .padding(15)
-                            .background(Color.white.opacity(0.7))
+                            .background(theme.surface)
                             .clipShape(RoundedRectangle(cornerRadius: 20))
                         }
                     }
@@ -192,7 +198,7 @@ struct AIChatBot: View { //   Start of stack
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 16)
-                            .background(AppColors.darkRed)
+                            .background(theme.primary)
                             .clipShape(Capsule())
                     }
                     
@@ -207,7 +213,7 @@ struct AIChatBot: View { //   Start of stack
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 16)
-                            .background(AppColors.darkRed)
+                            .background(theme.primary)
                             .clipShape(Capsule())
                     }
                     
@@ -233,7 +239,7 @@ struct AIChatBot: View { //   Start of stack
                         generateQuestion()
                     } label: {
                         Image(systemName: "paperplane.fill")
-                            .foregroundStyle(AppColors.darkRed)
+                            .foregroundStyle(theme.text)
                             .font(.system(size: 20))
                     }
                     
@@ -242,12 +248,12 @@ struct AIChatBot: View { //   Start of stack
                 
                 .padding(18)
                 .frame(minHeight: 75)
-                .background(Color.white)
+                .background(theme.surface)
                 .overlay{
                     
                     RoundedRectangle(cornerRadius: 15)
                         .stroke(
-                            Color.gray.opacity(0.4),
+                            theme.textFieldBorder,
                             lineWidth: 1
                         )
                 }
@@ -260,14 +266,16 @@ struct AIChatBot: View { //   Start of stack
             } //   End of stack
             
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(AppColors.lightBeige)
+            .background(theme.background)
             .clipShape(RoundedRectangle(cornerRadius: 90))
             .padding(.horizontal, 20)
             .padding(.vertical)
             
         } //   End of stack
         .padding(12)
-        .background(AppColors.lightBeige)
+        .foregroundStyle(theme.bodyText)
+        .background(theme.background)
+        .tint(theme.text)
         .ignoresSafeArea(edges: .bottom)
         
     } //   End of stack
@@ -286,11 +294,11 @@ struct AIChatBot: View { //   Start of stack
             
             Text("Question \(number)")
                 .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(AppColors.darkRed)
+                .foregroundStyle(theme.text)
             
             Text(question.question)
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.black)
+                .foregroundStyle(theme.bodyText)
             
             if question.type == .mcq || question.type == .maq {
                 
@@ -318,7 +326,7 @@ struct AIChatBot: View { //   Start of stack
                     }
                     
                     .padding(10)
-                    .background(Color.white)
+                    .background(theme.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
             } else{
@@ -330,7 +338,7 @@ struct AIChatBot: View { //   Start of stack
         }
         
         .padding(12)
-        .background(Color.white.opacity(0.5))
+        .background(theme.background)
         .clipShape(RoundedRectangle(cornerRadius: 15))
     } //   End of stack
     
@@ -486,9 +494,9 @@ struct AIChatBot: View { //   Start of stack
        var isUser: Bool
        
    } //   End of stack
-#Preview { //   Start of stack
-    AIChatBot{
-        question in
+#Preview {
+    AIChatBot { question in
         print("Generated \(question.count) questions")
     }
-} //   End of stack
+    .environment(ThemeViewModel())
+}

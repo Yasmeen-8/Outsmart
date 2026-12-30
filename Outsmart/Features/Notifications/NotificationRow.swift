@@ -8,17 +8,39 @@
 import SwiftUI
 
 struct NotificationRow: View {
+
     @Environment(ThemeViewModel.self) private var themeViewModel
 
-    let notification: Notification
+    let title: String
+    let message: String
+    let icon: String
+    let createdAt: Date?
+    let profileImage: String?
 
     private var theme: AppTheme {
         return themeViewModel.selectedTheme
     }
 
-    // Determine the icon based on the notification type
-    private var notificationIcon: String {
-        switch notification.type {
+    // Used by the Notifications page
+    init(notification: Notification, showsTime: Bool = true) {
+        self.title = notification.title
+        self.message = notification.message
+        self.icon = Self.notificationIcon(for: notification.type)
+        self.createdAt = showsTime ? notification.createdAt : nil
+        self.profileImage = nil
+    }
+
+    // Used by chat notification banners
+    init(title: String, message: String, icon: String, profileImage: String? = nil) {
+        self.title = title
+        self.message = message
+        self.icon = icon
+        self.createdAt = nil
+        self.profileImage = profileImage
+    }
+
+    private static func notificationIcon(for type: NotificationType) -> String {
+        switch type {
         case .gameInvite:
             return "gamecontroller.fill"
         case .friendRequest:
@@ -40,32 +62,43 @@ struct NotificationRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 15) {
-            Image(systemName: notificationIcon)
-                .font(.system(size: 20))
-                .foregroundStyle(theme.buttonText)
-                .frame(width: 45, height: 45)
-                .background(theme.primary)
-                .clipShape(Circle())
+            if let profileImage, !profileImage.isEmpty {
+                Image(profileImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 45, height: 45)
+                    .clipShape(Circle())
+            } else {
+                Image(systemName: icon)
+                    .font(.system(size: 20))
+                    .foregroundStyle(theme.buttonText)
+                    .frame(width: 45, height: 45)
+                    .background(theme.primary)
+                    .clipShape(Circle())
+            }
 
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .top, spacing: 8) {
-                    Text(notification.title)
+                    Text(title)
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(theme.text)
 
                     Spacer(minLength: 5)
 
-                    TimelineView(.periodic(from: .now, by: 60)) { context in
-                        Text(formattedTime(currentDate: context.date))
-                            .font(.system(size: 12))
-                            .foregroundStyle(theme.secondaryText)
-                            .fixedSize()
+                    if let createdAt {
+                        TimelineView(.periodic(from: .now, by: 60)) { context in
+                            Text(formattedTime(createdAt: createdAt, currentDate: context.date))
+                                .font(.system(size: 12))
+                                .foregroundStyle(theme.secondaryText)
+                                .fixedSize()
+                        }
                     }
                 }
 
-                Text(notification.message)
+                Text(message)
                     .font(.system(size: 15))
                     .foregroundStyle(theme.bodyText)
+                    .lineLimit(createdAt == nil ? 2 : nil)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -74,10 +107,8 @@ struct NotificationRow: View {
         .contentShape(Rectangle())
     }
 
-    // Display the largest applicable time unit
-    private func formattedTime(currentDate: Date) -> String {
-        let seconds = Int(currentDate.timeIntervalSince(notification.createdAt))
-
+    private func formattedTime(createdAt: Date, currentDate: Date) -> String {
+        let seconds = Int(currentDate.timeIntervalSince(createdAt))
         let minutes = seconds / 60
         let hours = minutes / 60
         let days = hours / 24

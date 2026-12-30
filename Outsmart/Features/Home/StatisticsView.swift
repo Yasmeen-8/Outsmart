@@ -12,12 +12,17 @@ import SwiftUI
 import Charts
 
 struct StatisticsView: View {
-
     @Environment(AuthViewModel.self) private var auth
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
     @State private var viewModel = HistoryViewModel()
 
     // Only used by the Xcode preview (skips Firestore)
     var previewRecords: [GameRecord]? = nil
+
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
 
     private let columns = [
         GridItem(.flexible(), spacing: 14),
@@ -25,25 +30,21 @@ struct StatisticsView: View {
     ]
 
     var body: some View {
-
         ZStack {
-
-            AppColors.lightBeige
+            theme.background
                 .ignoresSafeArea()
 
             ScrollView {
-
                 VStack(alignment: .leading, spacing: 20) {
-
                     Text("Statistics")
                         .font(.system(size: 32))
                         .fontWeight(.bold)
-                        .foregroundStyle(AppColors.darkRed)
+                        .foregroundStyle(theme.text)
                         .frame(maxWidth: .infinity)
 
                     if viewModel.isLoading {
                         ProgressView()
-                            .tint(AppColors.darkRed)
+                            .tint(theme.text)
                             .frame(maxWidth: .infinity)
                             .padding(.top, 60)
 
@@ -57,16 +58,16 @@ struct StatisticsView: View {
                         VStack(spacing: 10) {
                             Image(systemName: "chart.bar")
                                 .font(.system(size: 50))
-                                .foregroundStyle(.gray)
+                                .foregroundStyle(theme.secondaryText)
 
                             Text("No stats yet")
                                 .font(.system(size: 20))
                                 .fontWeight(.semibold)
-                                .foregroundStyle(.black)
+                                .foregroundStyle(theme.bodyText)
 
                             Text("Play a game to see your statistics.")
                                 .font(.system(size: 16))
-                                .foregroundStyle(.gray)
+                                .foregroundStyle(theme.secondaryText)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.top, 60)
@@ -81,6 +82,8 @@ struct StatisticsView: View {
                 .frame(maxWidth: .infinity)
             }
         }
+        .tint(theme.text)
+        .hideCustomTabBar()
         .task {
             if let previewRecords {
                 viewModel.records = previewRecords
@@ -90,19 +93,21 @@ struct StatisticsView: View {
         }
     }
 
-    // MARK: - Stats content
-
+    // Stats content
     private var statsContent: some View {
-
         VStack(alignment: .leading, spacing: 20) {
-
             // Summary tiles
             LazyVGrid(columns: columns, spacing: 14) {
                 StatTile(title: "Games Played", value: "\(viewModel.gamesPlayed)", icon: "gamecontroller.fill", color: AppColors.lightBlue)
+
                 StatTile(title: "Total Points", value: "\(viewModel.totalPoints)", icon: "star.fill", color: AppColors.lightRed)
+
                 StatTile(title: "Accuracy", value: percent(viewModel.averageAccuracy), icon: "target", color: AppColors.pastelGreen)
+
                 StatTile(title: "Best Score", value: "\(viewModel.bestScore)", icon: "trophy.fill", color: AppColors.pastelRed)
+
                 StatTile(title: "Wins", value: "\(viewModel.wins)", icon: "crown.fill", color: AppColors.darkerBlue)
+
                 StatTile(title: "Win Rate", value: percent(viewModel.winRate), icon: "percent", color: AppColors.pink)
             }
 
@@ -114,12 +119,36 @@ struct StatisticsView: View {
                     x: .value("Game", "#\(item.offset + 1)"),
                     y: .value("Score", item.element.score)
                 )
-                .foregroundStyle(AppColors.darkRed)
+                .foregroundStyle(theme.primary)
                 .cornerRadius(6)
+            }
+            .chartXAxis {
+                AxisMarks { _ in
+                    AxisGridLine()
+                        .foregroundStyle(theme.secondaryText.opacity(0.2))
+
+                    AxisTick()
+                        .foregroundStyle(theme.secondaryText)
+
+                    AxisValueLabel()
+                        .foregroundStyle(theme.secondaryText)
+                }
+            }
+            .chartYAxis {
+                AxisMarks { _ in
+                    AxisGridLine()
+                        .foregroundStyle(theme.secondaryText.opacity(0.2))
+
+                    AxisTick()
+                        .foregroundStyle(theme.secondaryText)
+
+                    AxisValueLabel()
+                        .foregroundStyle(theme.secondaryText)
+                }
             }
             .frame(height: 200)
             .padding(16)
-            .background(.white.opacity(0.7))
+            .background(theme.surface)
             .cornerRadius(15)
 
             // Games per mode
@@ -132,34 +161,38 @@ struct StatisticsView: View {
                     VStack(spacing: 6) {
                         HStack {
                             Text("\(mode.icon)  \(mode.rawValue)")
+
                             Spacer()
+
                             Text("\(count)")
                                 .fontWeight(.semibold)
                         }
                         .font(.system(size: 17))
-                        .foregroundStyle(.black)
+                        .foregroundStyle(theme.bodyText)
 
                         ProgressView(value: Double(count), total: Double(max(viewModel.gamesPlayed, 1)))
-                            .tint(AppColors.lightBlue)
+                            .tint(theme.gameButtonBlue)
                     }
                 }
             }
             .padding(16)
-            .background(.white.opacity(0.7))
+            .background(theme.surface)
             .cornerRadius(15)
 
             // Favorite category
             HStack {
                 Text("Favorite Category")
-                    .foregroundStyle(.black)
+                    .foregroundStyle(theme.bodyText)
+
                 Spacer()
+
                 Text(viewModel.favoriteCategory)
                     .fontWeight(.bold)
-                    .foregroundStyle(AppColors.darkRed)
+                    .foregroundStyle(theme.text)
             }
             .font(.system(size: 18))
             .padding(16)
-            .background(.white.opacity(0.7))
+            .background(theme.surface)
             .cornerRadius(15)
         }
     }
@@ -168,7 +201,7 @@ struct StatisticsView: View {
         Text(title)
             .font(.system(size: 25))
             .fontWeight(.bold)
-            .foregroundStyle(AppColors.darkRed)
+            .foregroundStyle(theme.text)
     }
 
     private func percent(_ value: Double) -> String {
@@ -178,11 +211,16 @@ struct StatisticsView: View {
 
 // Small card with an icon, a number and a label
 struct StatTile: View {
+    @Environment(ThemeViewModel.self) private var themeViewModel
 
     let title: String
     let value: String
     let icon: String
     let color: Color
+
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -196,15 +234,15 @@ struct StatTile: View {
             Text(value)
                 .font(.system(size: 26))
                 .fontWeight(.bold)
-                .foregroundStyle(.black)
+                .foregroundStyle(theme.bodyText)
 
             Text(title)
                 .font(.system(size: 15))
-                .foregroundStyle(.gray)
+                .foregroundStyle(theme.secondaryText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(.white.opacity(0.7))
+        .background(theme.surface)
         .cornerRadius(15)
     }
 }
@@ -214,4 +252,6 @@ struct StatTile: View {
         StatisticsView(previewRecords: GameRecord.samples)
     }
     .environment(AuthViewModel())
+    .environment(ThemeViewModel())
+    .environment(TabBarViewModel())
 }

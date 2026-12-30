@@ -14,6 +14,7 @@ struct CreatingAQuiz: View {
     //  Variables
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(ThemeViewModel.self) private var themeViewModel
 
     @State private var isSubmitting = false
     @State private var showSubmissionAlert = false
@@ -33,7 +34,14 @@ struct CreatingAQuiz: View {
     @State private var timerValue = 5
     @State private var questions: [QuizQuestion] = []
     @State private var showAIChatbot = false
+    
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
 
+    private var inputBackground: Color {
+        return theme == .light ? .white : theme.surface
+    }
 
     //  Functions
 
@@ -226,7 +234,7 @@ struct CreatingAQuiz: View {
             }
 
 
-            // Validates MCQ answers
+            // Validates MCQ answers2w
             if question.type == .mcq {
 
                 guard question.answers.indices.contains(
@@ -326,20 +334,13 @@ struct CreatingAQuiz: View {
     //  Reusable UI Elements
 
     // Creates the popup buttons
-    private func popupButton(
-        title: String,
-        color: Color,
-        action: @escaping () -> Void
-    ) -> some View {
-
+    private func popupButton(title: String,
+                             color: Color, textColor: Color,
+                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
-
             Text(title)
-                .font(.system(
-                    size: 17,
-                    weight: .medium
-                ))
-                .foregroundStyle(.white)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(textColor)
                 .frame(maxWidth: .infinity)
                 .frame(height: 45)
                 .background(color)
@@ -374,7 +375,7 @@ struct CreatingAQuiz: View {
                         size: 20,
                         weight: .semibold
                     ))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(theme.bodyText)
                     .multilineTextAlignment(.center)
 
 
@@ -383,32 +384,30 @@ struct CreatingAQuiz: View {
 
                     Text(message)
                         .font(.system(size: 15))
-                        .foregroundStyle(.black)
+                        .foregroundStyle(theme.bodyText)
                         .multilineTextAlignment(.center)
                 }
 
 
                 //   Start of stack
                 HStack(spacing: 20) {
-
                     // Cancel button
                     if let onCancel = onCancel {
-
                         popupButton(
                             title: "Cancel",
-                            color: AppColors.lightBlue,
+                            color: theme.gameButtonBlue,
+                            textColor: theme.bodyText,
                             action: onCancel
                         )
                     }
 
-
                     // Confirm button
                     popupButton(
                         title: "Confirm",
-                        color: AppColors.darkRed,
+                        color: theme.primary,
+                        textColor: theme.buttonText,
                         action: onConfirm
                     )
-
                 }
                 //   End of stack
 
@@ -423,7 +422,7 @@ struct CreatingAQuiz: View {
 
             .padding(25)
             .frame(maxWidth: 320)
-            .background(Color(hex: "#E7E7E7"))
+            .background(theme.surface)
             .clipShape(
                 RoundedRectangle(cornerRadius: 28)
             )
@@ -507,7 +506,7 @@ struct CreatingAQuiz: View {
         //   Start of stack
         ZStack {
 
-            AppColors.lightBeige
+            theme.background
                 .ignoresSafeArea()
 
 
@@ -535,7 +534,7 @@ struct CreatingAQuiz: View {
                                 size: 22,
                                 weight: .semibold
                             ))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(theme.bodyText)
                             .padding(10)
                         }
 
@@ -544,6 +543,7 @@ struct CreatingAQuiz: View {
                         Text("Create a quiz")
                             .font(.title)
                             .fontWeight(.semibold)
+                            .foregroundStyle(theme.text)
 
                         Spacer()
 
@@ -557,9 +557,10 @@ struct CreatingAQuiz: View {
 
                             Image(systemName: "brain.fill")
                                 .font(.system(size: 28))
+                                .foregroundStyle(theme.text)
                                 .padding(10)
                         }
-                        .foregroundStyle(.black)
+                        .foregroundStyle(theme.bodyText)
 
                     }
                     //   End of stack
@@ -578,18 +579,17 @@ struct CreatingAQuiz: View {
 
                         TextField(
                             "Quiz title",
-                            text: $quiztitle
+                            text: $quiztitle,
+                            prompt: Text("Quiz title").foregroundStyle(theme.secondaryText)
                         )
+                        .foregroundStyle(theme.bodyText)
+                        .tint(theme.text)
                         .padding()
                         .frame(height: 55)
-                        .background(Color.white)
+                        .background(inputBackground)
                         .overlay {
-
                             RoundedRectangle(cornerRadius: 5)
-                                .stroke(
-                                    Color.gray,
-                                    lineWidth: 1
-                                )
+                                .stroke(theme.textFieldBorder, lineWidth: 1)
                         }
 
                     }
@@ -661,22 +661,25 @@ struct CreatingAQuiz: View {
                                         systemName:
                                             "star.circle.fill"
                                     )
+                                    .foregroundStyle(theme.text)
 
                                     Text(
                                         selectedCategory.isEmpty
                                         ? "Select"
                                         : selectedCategory
                                     )
+                                    .foregroundStyle(theme.bodyText)
 
                                     Image(
                                         systemName:
                                             "chevron.down"
                                     )
+                                    .foregroundStyle(theme.text)
 
                                 }
                                 //   End of stack
 
-                                .foregroundStyle(.black)
+                                .tint(theme.text)
                             }
 
                         }
@@ -717,22 +720,25 @@ struct CreatingAQuiz: View {
                                         systemName:
                                             "star.circle.fill"
                                     )
+                                    .foregroundStyle(theme.text)
 
                                     Text(
                                         selectedDifficulty.isEmpty
                                         ? "Select"
                                         : selectedDifficulty
                                     )
+                                    .foregroundStyle(theme.bodyText)
 
                                     Image(
                                         systemName:
                                             "chevron.down"
                                     )
+                                    .foregroundStyle(theme.text)
 
                                 }
                                 //   End of stack
 
-                                .foregroundStyle(.black)
+                                .tint(theme.text)
                             }
 
                         }
@@ -761,6 +767,7 @@ struct CreatingAQuiz: View {
                                 "Add MCQ",
                                 systemImage: "plus.circle.fill"
                             )
+                            .foregroundStyle(theme.bodyText)
                         }
 
 
@@ -776,6 +783,7 @@ struct CreatingAQuiz: View {
                                 "Add Input",
                                 systemImage: "plus.circle.fill"
                             )
+                            .foregroundStyle(theme.bodyText)
                         }
 
 
@@ -791,16 +799,17 @@ struct CreatingAQuiz: View {
                                 "Add MAQ",
                                 systemImage: "plus.circle.fill"
                             )
+                            .foregroundStyle(theme.bodyText)
                         }
 
                     }
                     //   End of stack
 
+                    .buttonStyle(.plain)
                     .font(.system(size: 14))
-                    .foregroundStyle(.black)
                     .padding(.horizontal, 15)
                     .padding(.vertical, 12)
-                    .background(Color.gray.opacity(0.25))
+                    .background(theme.rowHighlight)
                     .clipShape(Capsule())
 
 
@@ -838,20 +847,16 @@ struct CreatingAQuiz: View {
 
 
                             // Question text
-                            TextField(
-                                "Question",
-                                text: $questions[index].question
-                            )
-                            .padding()
-                            .background(Color.white)
-                            .overlay {
-
-                                RoundedRectangle(cornerRadius: 5)
-                                    .stroke(
-                                        Color.gray,
-                                        lineWidth: 1
-                                    )
-                            }
+                            TextField("Question", text: $questions[index].question, prompt: Text("Question").foregroundStyle(theme.secondaryText))
+                                .foregroundStyle(theme.bodyText)
+                                .tint(theme.text)
+                                .padding()
+                                .background(theme.background)
+                                .clipShape(RoundedRectangle(cornerRadius: 5))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 5)
+                                        .stroke(theme.textFieldBorder, lineWidth: 1)
+                                }
 
 
                             //  MCQ Questions
@@ -879,7 +884,7 @@ struct CreatingAQuiz: View {
                                                     .answers[optionIndex]
                                             )
                                             .padding(8)
-                                            .background(Color.white)
+                                            .background(theme.background)
 
 
                                             // Selects the correct answer
@@ -900,7 +905,7 @@ struct CreatingAQuiz: View {
                                                         : "circle"
                                                 )
                                                 .foregroundStyle(
-                                                    AppColors.darkRed
+                                                    theme.primary
                                                 )
                                             }
 
@@ -938,7 +943,7 @@ struct CreatingAQuiz: View {
                                                     .answers[optionIndex]
                                             )
                                             .padding(8)
-                                            .background(Color.white)
+                                            .background(theme.background)
 
 
                                             // Selects multiple answers
@@ -970,7 +975,7 @@ struct CreatingAQuiz: View {
                                                         : "square"
                                                 )
                                                 .foregroundStyle(
-                                                    AppColors.darkRed
+                                                    theme.primary
                                                 )
                                             }
 
@@ -996,14 +1001,14 @@ struct CreatingAQuiz: View {
                                         $questions[index].correctText
                                 )
                                 .padding(10)
-                                .background(Color.white)
+                                .background(theme.background)
 
                                 Toggle(
                                     "Open Answer",
                                     isOn:
                                         $questions[index].openAnswer
                                 )
-                                .tint(AppColors.darkRed)
+                                .tint(theme.primary)
                             }
 
                         }
@@ -1011,7 +1016,7 @@ struct CreatingAQuiz: View {
 
                         .padding()
                         .background(
-                            Color.gray.opacity(0.15)
+                            theme.surface
                         )
                         .clipShape(
                             RoundedRectangle(cornerRadius: 12)
@@ -1064,7 +1069,7 @@ struct CreatingAQuiz: View {
                             )
                             .labelsHidden()
                             .fixedSize()
-                            .tint(AppColors.darkRed)
+                            .tint(theme.primary)
 
                         }
                         //   End of stack
@@ -1073,7 +1078,7 @@ struct CreatingAQuiz: View {
 
 
                         Divider()
-                            .overlay(Color.black)
+                            .overlay(theme.border)
 
 
                         //   Start of stack
@@ -1088,10 +1093,10 @@ struct CreatingAQuiz: View {
 
                                 Text("Save")
                                     .font(.title3)
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(theme.buttonText)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 18)
-                                    .background(AppColors.darkRed)
+                                    .background(theme.primary)
                                     .clipShape(Capsule())
                             }
 
@@ -1112,10 +1117,10 @@ struct CreatingAQuiz: View {
                                     : "Send for Approval"
                                 )
                                 .font(.title3)
-                                .foregroundStyle(.white)
+                                .foregroundStyle(theme.buttonText)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 18)
-                                .background(AppColors.darkRed)
+                                .background(theme.primary)
                                 .clipShape(Capsule())
                             }
                             .disabled(
@@ -1128,7 +1133,7 @@ struct CreatingAQuiz: View {
 
 
                         Divider()
-                            .overlay(Color.black)
+                            .overlay(theme.border)
 
                     }
                     //   End of stack
@@ -1138,6 +1143,7 @@ struct CreatingAQuiz: View {
                 }
                 //   End of stack
 
+                .foregroundStyle(theme.bodyText)
                 .padding(.bottom, 30)
 
             }
@@ -1157,7 +1163,9 @@ struct CreatingAQuiz: View {
 
         }
         //   End of stack
-
+        
+        .tint(theme.text)
+        .hideCustomTabBar()
 
         // Loads the player's saved draft
         .onAppear {
@@ -1186,4 +1194,6 @@ struct CreatingAQuiz: View {
 
 #Preview {
     CreatingAQuiz()
+        .environment(ThemeViewModel())
+        .environment(TabBarViewModel())
 }

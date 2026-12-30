@@ -7,6 +7,10 @@
 
 import SwiftUI
 
+enum SocialDestination: Hashable {
+    case chat(String)
+}
+
 struct SocialView: View {
     @Environment(AuthViewModel.self) private var auth
     @Environment(ThemeViewModel.self) private var themeViewModel
@@ -14,6 +18,12 @@ struct SocialView: View {
 
     @State private var friendshipViewModel = FriendshipViewModel()
     @State private var friendToRemove: PublicProfile? = nil
+    @Binding var selectedNotification: InAppNotification?
+    @State private var navigationPath = NavigationPath()
+    @State private var notificationFriend: PublicProfile?
+    @State private var showNavigationError = false
+
+    private let friendshipService = FriendshipService()
 
     private var theme: AppTheme {
         return themeViewModel.selectedTheme
@@ -23,9 +33,35 @@ struct SocialView: View {
         GridItem(.flexible(), spacing: 15),
         GridItem(.flexible(), spacing: 15)
     ]
+    
+    private func openSelectedNotification(_ banner: InAppNotification) async {
+        guard case .chat(let conversation, let sender) = banner,
+              let userID = auth.userID else { return }
+        defer {
+            if !Task.isCancelled && selectedNotification?.id == banner.id {
+                selectedNotification = nil
+            }
+        }
+        do {
+            let friend: PublicProfile
+            if let sender {
+                friend = sender
+            } else {
+                friend = try await friendshipService.getPublicProfile(userID: conversation.lastSenderID)
+            }
+            guard !Task.isCancelled, auth.userID == userID, selectedNotification?.id == banner.id else { return }
+            notificationFriend = friend
+            var path = NavigationPath()
+            path.append(SocialDestination.chat(friend.id))
+            navigationPath = path
+        } catch {
+            guard !Task.isCancelled, auth.userID == userID else { return }
+            showNavigationError = true
+        }
+    }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $navigationPath) {
             ZStack {
                 theme.background
                     .ignoresSafeArea()
@@ -67,17 +103,36 @@ struct SocialView: View {
                                 DashboardButton(title: "Requests", subtitle: "Friend requests", icon: "person.badge.plus", backgroundColor: theme.gameButtonBlue, badgeCount: friendshipViewModel.incomingRequests.count)
                             }
                             .buttonStyle(.plain)
+                            
                         }
-
+                        LeaderboardView()
+                            .padding(.top, 10)
 
                     }
                     .padding(.horizontal, 25)
+                }
+                .navigationDestination(for: SocialDestination.self) { destination in
+                    switch destination {
+                    case .chat(let senderID):
+                        if let friend = notificationFriend, friend.id == senderID {
+                            ChatView(friend: friend, friendshipViewModel: friendshipViewModel)
+                        }
+                    }
                 }
             }
         }
         .tint(theme.text)
         .environment(friendshipViewModel)
 
+        .task(id: selectedNotification?.id) {
+            guard let banner = selectedNotification else { return }
+            await openSelectedNotification(banner)
+        }
+        .alert("Unable to open notification", isPresented: $showNavigationError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Please try again.")
+        }
 
         .task(id: auth.player?.id) {
             guard auth.player != nil else {
@@ -97,7 +152,7 @@ struct SocialView: View {
 }
 
 #Preview {
-    SocialView()
+    SocialView(selectedNotification: .constant(nil))
         .environment(AuthViewModel())
         .environment(ThemeViewModel())
         .environment(ConversationsViewModel())

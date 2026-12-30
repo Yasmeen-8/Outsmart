@@ -213,6 +213,10 @@ struct ChatView: View {
                 return
             }
 
+            if scenePhase == .active {
+                conversationsViewModel.openConversation(userID: userID, friendID: friend.id)
+            }
+
             chatViewModel.startListening(userID: userID, friendID: friend.id)
         }
         .task(id: scenePhase == .active ? visibleMessages.last?.id : nil) {
@@ -222,7 +226,20 @@ struct ChatView: View {
 
             await chatViewModel.markLatestMessageAsRead(userID: userID, friendID: friend.id)
         }
+        .onChange(of: scenePhase) { _, newPhase in
+            guard let userID = auth.userID else { return }
+
+            if newPhase == .active {
+                conversationsViewModel.openConversation(userID: userID, friendID: friend.id)
+            } else {
+                conversationsViewModel.closeConversation(userID: userID, friendID: friend.id)
+            }
+        }
         .onDisappear {
+            if let userID = auth.userID {
+                conversationsViewModel.closeConversation(userID: userID, friendID: friend.id)
+            }
+
             chatViewModel.stopListening()
         }
     }

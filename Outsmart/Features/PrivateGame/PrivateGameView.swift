@@ -10,23 +10,25 @@
 import SwiftUI
 
 struct PrivateGameView: View {
-
     @Environment(AuthViewModel.self) private var auth
+    @Environment(ThemeViewModel.self) private var themeViewModel
     @Environment(\.dismiss) private var dismiss
+
     @State private var viewModel = PrivateGameViewModel()
 
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
+
     var body: some View {
-
         NavigationStack {
-
             ZStack {
-
-                AppColors.lightBeige
+                theme.background
                     .ignoresSafeArea()
 
                 if let game = viewModel.game {
                     if game.status == .started {
-                        QuestionPage()          // Play a game (Yasmeen)
+                        QuestionPage() // Play a game (Yasmeen)
                     } else {
                         PrivateLobbyView(viewModel: viewModel)
                     }
@@ -48,65 +50,67 @@ struct PrivateGameView: View {
                     } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(theme.text)
                     }
                 }
             }
             .alert("Game closed", isPresented: $viewModel.gameWasClosed) {
-                Button("OK", role: .cancel) { }
+                Button("OK", role: .cancel) {}
             } message: {
                 Text("The host closed this game.")
             }
         }
+        .tint(theme.text)
+        .hideCustomTabBar()
         .onDisappear {
             viewModel.stopListening()
         }
     }
 }
 
-// MARK: - Host or join
-
+// Host or join
 struct PrivateGameMenu: View {
-
     @Environment(AuthViewModel.self) private var auth
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
     let viewModel: PrivateGameViewModel
 
     @State private var quizTitle = ""
     @State private var maxPlayers = 6
     @State private var joinCode = ""
 
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
+
     var body: some View {
-
         ScrollView {
-
             VStack(spacing: 22) {
-
                 Text("👥")
                     .font(.system(size: 60))
 
                 Text("Private Game")
                     .font(.system(size: 32))
                     .fontWeight(.bold)
-                    .foregroundStyle(AppColors.darkRed)
+                    .foregroundStyle(theme.text)
 
                 Text("Host a game and share the code with your friends, or enter a code to join one.")
                     .font(.system(size: 17))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(theme.bodyText)
                     .multilineTextAlignment(.center)
 
                 // Host
                 VStack(alignment: .leading, spacing: 14) {
-
                     Text("Host a game")
                         .font(.system(size: 22))
                         .fontWeight(.bold)
-                        .foregroundStyle(.black)
+                        .foregroundStyle(theme.bodyText)
 
                     CustomTextField(title: "Quiz", placeholder: "Enter quiz name", text: $quizTitle)
 
                     Stepper("Max players: \(maxPlayers)", value: $maxPlayers, in: 2...10)
                         .font(.system(size: 18))
-                        .foregroundStyle(AppColors.darkRed)
+                        .foregroundStyle(theme.text)
 
                     CustomButton(title: "CREATE GAME") {
                         Task {
@@ -116,21 +120,20 @@ struct PrivateGameMenu: View {
                     .frame(maxWidth: .infinity)
                 }
                 .padding(18)
-                .background(.white.opacity(0.6))
+                .background(theme.surface)
                 .cornerRadius(15)
 
                 Text("OR")
                     .font(.system(size: 18))
                     .fontWeight(.bold)
-                    .foregroundStyle(.gray)
+                    .foregroundStyle(theme.secondaryText)
 
                 // Join
                 VStack(alignment: .leading, spacing: 14) {
-
                     Text("Join a game")
                         .font(.system(size: 22))
                         .fontWeight(.bold)
-                        .foregroundStyle(.black)
+                        .foregroundStyle(theme.bodyText)
 
                     CustomTextField(title: "Game code", placeholder: "e.g. K7P2QX", text: $joinCode)
                         .textInputAutocapitalization(.characters)
@@ -138,12 +141,13 @@ struct PrivateGameMenu: View {
                         .onChange(of: joinCode) { _, newValue in
                             // Only letters/numbers, uppercase, max 6
                             let cleaned = String(newValue.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(6))
+
                             if cleaned != newValue {
                                 joinCode = cleaned
                             }
                         }
 
-                    CustomButton(title: "JOIN GAME", color: AppColors.lightBlue, textColor: .black) {
+                    CustomButton(title: "JOIN GAME", color: theme.gameButtonBlue, textColor: theme.bodyText) {
                         Task {
                             await viewModel.joinGame(code: joinCode, player: auth.player)
                         }
@@ -151,7 +155,7 @@ struct PrivateGameMenu: View {
                     .frame(maxWidth: .infinity)
                 }
                 .padding(18)
-                .background(.white.opacity(0.6))
+                .background(theme.surface)
                 .cornerRadius(15)
 
                 if !viewModel.errorMessage.isEmpty {
@@ -169,12 +173,16 @@ struct PrivateGameMenu: View {
     }
 }
 
-// MARK: - Lobby
-
+// Lobby
 struct PrivateLobbyView: View {
-
     @Environment(AuthViewModel.self) private var auth
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
     let viewModel: PrivateGameViewModel
+
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
 
     private let columns = [
         GridItem(.flexible()),
@@ -183,52 +191,49 @@ struct PrivateLobbyView: View {
     ]
 
     var body: some View {
-
         if let game = viewModel.game {
-
             let isHost = game.hostID == auth.player?.id
 
             VStack(spacing: 20) {
-
                 Text("Game Lobby")
                     .font(.system(size: 32))
                     .fontWeight(.bold)
-                    .foregroundStyle(AppColors.darkRed)
+                    .foregroundStyle(theme.text)
 
                 Text(game.quizTitle)
                     .font(.system(size: 20))
                     .fontWeight(.semibold)
-                    .foregroundStyle(.black)
+                    .foregroundStyle(theme.bodyText)
 
                 // Code to share
                 VStack(spacing: 8) {
                     Text("Game code")
                         .font(.system(size: 16))
-                        .foregroundStyle(.gray)
+                        .foregroundStyle(theme.secondaryText)
 
                     Text(game.code)
                         .font(.system(size: 44, weight: .bold, design: .monospaced))
                         .kerning(6)
-                        .foregroundStyle(AppColors.darkRed)
+                        .foregroundStyle(theme.text)
 
                     Button {
                         UIPasteboard.general.string = game.code
                     } label: {
                         Label("Copy code", systemImage: "doc.on.doc")
                             .font(.system(size: 15))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(theme.bodyText)
                     }
                 }
                 .padding(18)
                 .frame(maxWidth: .infinity)
-                .background(.white.opacity(0.7))
+                .background(theme.surface)
                 .cornerRadius(15)
 
                 // Players (updates live)
                 Text("Players (\(game.players.count)/\(game.maxPlayers))")
                     .font(.system(size: 22))
                     .fontWeight(.bold)
-                    .foregroundStyle(.black)
+                    .foregroundStyle(theme.bodyText)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 ScrollView {
@@ -244,13 +249,13 @@ struct PrivateLobbyView: View {
                                 Text(player.username)
                                     .font(.system(size: 15))
                                     .fontWeight(.medium)
-                                    .foregroundStyle(.black)
+                                    .foregroundStyle(theme.bodyText)
                                     .lineLimit(1)
 
                                 if player.id == game.hostID {
                                     Text("👑 Host")
                                         .font(.system(size: 12))
-                                        .foregroundStyle(AppColors.darkRed)
+                                        .foregroundStyle(theme.text)
                                 }
                             }
                         }
@@ -260,7 +265,9 @@ struct PrivateLobbyView: View {
                 // Start (host) or wait (everyone else)
                 if isHost {
                     CustomButton(title: "START GAME") {
-                        Task { await viewModel.startGame() }
+                        Task {
+                            await viewModel.startGame()
+                        }
                     }
                     .disabled(game.players.count < 2)
                     .opacity(game.players.count < 2 ? 0.5 : 1)
@@ -268,19 +275,23 @@ struct PrivateLobbyView: View {
                     if game.players.count < 2 {
                         Text("Waiting for at least one more player…")
                             .font(.system(size: 15))
-                            .foregroundStyle(.gray)
+                            .foregroundStyle(theme.secondaryText)
                     }
                 } else {
                     HStack(spacing: 10) {
                         ProgressView()
+                            .tint(theme.text)
+
                         Text("Waiting for the host to start…")
                             .font(.system(size: 16))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(theme.bodyText)
                     }
                 }
 
-                CustomButton(title: isHost ? "CLOSE GAME" : "LEAVE GAME", color: .white, textColor: AppColors.darkRed) {
-                    Task { await viewModel.leaveGame(playerID: auth.player?.id) }
+                CustomButton(title: isHost ? "CLOSE GAME" : "LEAVE GAME", color: theme.surface, textColor: theme.text) {
+                    Task {
+                        await viewModel.leaveGame(playerID: auth.player?.id)
+                    }
                 }
 
                 if !viewModel.errorMessage.isEmpty {
@@ -299,4 +310,6 @@ struct PrivateLobbyView: View {
 #Preview {
     PrivateGameView()
         .environment(AuthViewModel())
+        .environment(ThemeViewModel())
+        .environment(TabBarViewModel())
 }
