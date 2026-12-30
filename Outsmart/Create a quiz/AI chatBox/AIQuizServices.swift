@@ -37,35 +37,132 @@ final class AIQuizService {
         )
     }
     
-    //  Generate a complete quiz
-    
+    // Generate a complete quiz
     func generateQuiz(prompt: String) async throws -> [QuizQuestion] {
-        
+
+        let count = requestedQuestionCount(
+            in: prompt,
+            defaultCount: 10
+        )
+
+        return try await generateRequestedQuestions(
+            prompt: prompt,
+            count: count
+        )
+    }
+
+    // Generate questions based on the user's request
+    func generateQuestions(prompt: String) async throws -> [QuizQuestion] {
+
+        let count = requestedQuestionCount(
+            in: prompt,
+            defaultCount: 1
+        )
+
+        return try await generateRequestedQuestions(
+            prompt: prompt,
+            count: count
+        )
+    }
+
+    // Detect how many questions the user requested
+    private func requestedQuestionCount(
+        in prompt: String,
+        defaultCount: Int
+    ) -> Int {
+
+        let text = prompt.lowercased()
+
+        // Recognize numbers written as words
+        let numberWords = [
+            "one", "two", "three", "four", "five",
+            "six", "seven", "eight", "nine", "ten",
+            "eleven", "twelve", "thirteen", "fourteen",
+            "fifteen", "sixteen", "seventeen",
+            "eighteen", "nineteen", "twenty"
+        ]
+
+        // Detect requests such as "5 questions" or "five math questions"
+        let pattern = #"\b([0-9]+|"#
+            + numberWords.joined(separator: "|")
+            + #")\b(?:[\s-]+[a-z]+){0,3}[\s-]+(?:questions?|mcqs?|maqs?)\b"#
+
+        if let regex = try? NSRegularExpression(pattern: pattern),
+           let match = regex.firstMatch(
+               in: text,
+               range: NSRange(text.startIndex..<text.endIndex, in: text)
+           ),
+           let range = Range(match.range(at: 1), in: text) {
+
+            let numberText = String(text[range])
+
+            // If the number is written using digits
+            if let number = Int(numberText) {
+                return number
+            }
+
+            // If the number is written using words
+            if let index = numberWords.firstIndex(of: numberText) {
+                return index + 1
+            }
+        }
+
+        // Generate 10 questions if the user requests a quiz
+        // or multiple questions without specifying an amount
+        if text.range(
+            of: #"\b(quiz|quizzes|questions|mcqs|maqs)\b"#,
+            options: .regularExpression
+        ) != nil {
+            return 10
+        }
+
+        // Use the default if no amount is specified
+        return defaultCount
+    }
+
+    // Prepare the AI prompt using the requested number of questions
+    private func generateRequestedQuestions(
+        prompt: String,
+        count: Int
+    ) async throws -> [QuizQuestion] {
+
+        guard (1...30).contains(count) else {
+            throw AIQuizError.generationFailed(
+                "Please request between 1 and 30 questions."
+            )
+        }
+
         let fullPrompt = """
         You are an AI quiz generator for an educational
         multiplayer quiz application called Outsmart.
-        
-        Generate exactly 5 questions based on this request:
-        
+
+        Generate exactly \(count) questions based on the
+        following user request:
+
         \(prompt)
-        
+
         REQUIREMENTS:
-        
-        1. Use a mixture of mcq, maq and input questions.
-        2. MCQ must have exactly one correct answer.
-        3. MAQ must have at least two correct answers.
-        4. Input questions must have a correctText answer.
-        5. MCQ and MAQ must have exactly four answer options.
-        6. Keep questions clear and educational.
-        7. Use zero-based indexes for correctAnswers.
-        8. For input questions, answers and correctAnswers must be empty arrays.
-        9. For MCQ and MAQ, correctText must be an empty string.
-        10. openAnswer must be false unless appropriate.
-        
-        Return ONLY a JSON array.
-        
-        Use this exact structure:
-        
+
+        1. Generate exactly \(count) different questions.
+        2. Follow the topic and difficulty requested by the user.
+        3. Use the requested question type if specified.
+           Otherwise, choose from mcq, maq and input questions.
+        4. MCQ must have exactly one correct answer.
+        5. MAQ must have at least two correct answers.
+        6. Input questions must have a correctText answer.
+        7. MCQ and MAQ must have exactly four answer options.
+        8. Keep questions clear and educational.
+        9. Use zero-based indexes for correctAnswers.
+        10. For input questions, answers and correctAnswers
+            must be empty arrays.
+        11. For MCQ and MAQ, correctText must be an empty string.
+        12. openAnswer must be false unless appropriate.
+
+        Return ONLY a JSON array containing exactly
+        \(count) question objects.
+
+        Each question must follow this structure:
+
         [
           {
             "type": "mcq",
@@ -76,60 +173,16 @@ final class AIQuizService {
             "openAnswer": false
           }
         ]
-        
+
+        The example above shows the structure of one question.
+        Repeat the structure for all \(count) questions.
+
         Do not include Markdown or explanations.
         """
-        
+
         return try await generateQuestions(
             from: fullPrompt,
-            expectedCount: 5
-        )
-    }
-    
-    //  Generate one question
-    
-    func generateQuestions(prompt: String) async throws -> [QuizQuestion] {
-        
-        let fullPrompt = """
-        You are an AI question generator for Outsmart.
-        
-        Generate exactly ONE quiz question based on:
-        
-        \(prompt)
-        
-        REQUIREMENTS:
-        
-        1. Choose mcq, maq or input.
-        2. MCQ must have exactly one correct answer.
-        3. MAQ must have at least two correct answers.
-        4. Input must have a correctText answer.
-        5. MCQ and MAQ must have exactly four answer options.
-        6. Use zero-based indexes for correctAnswers.
-        7. For input questions, answers and correctAnswers must be empty arrays.
-        8. For MCQ and MAQ, correctText must be an empty string.
-        9. openAnswer must be false unless appropriate.
-        
-        Return ONLY a JSON array containing one question.
-        
-        Use this exact structure:
-        
-        [
-          {
-            "type": "mcq",
-            "question": "Example question?",
-            "answers": ["A", "B", "C", "D"],
-            "correctAnswers": [0],
-            "correctText": "",
-            "openAnswer": false
-          }
-        ]
-        
-        Do not include Markdown or explanations.
-        """
-        
-        return try await generateQuestions(
-            from: fullPrompt,
-            expectedCount: 1
+            expectedCount: count
         )
     }
     
