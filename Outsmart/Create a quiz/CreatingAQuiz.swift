@@ -24,7 +24,6 @@ struct CreatingAQuiz: View {
     // Variables for the popups
     @State private var showSaveConfirmation = false
     @State private var showSavedPopup = false
-    @State private var didLoadDraft = false
 
     // Variables that store the player's quiz information
     @State private var quiztitle = ""
@@ -34,6 +33,15 @@ struct CreatingAQuiz: View {
     @State private var timerValue = 5
     @State private var questions: [QuizQuestion] = []
     @State private var showAIChatbot = false
+    
+    @State private var isSavingDraft = false
+
+    private let onSaved: (() -> Void)?
+
+    init(onSaved: (() -> Void)? = nil) {
+
+        self.onSaved = onSaved
+    }
     
     private var theme: AppTheme {
         return themeViewModel.selectedTheme
@@ -71,29 +79,19 @@ struct CreatingAQuiz: View {
     }
 
 
-    // Returns a separate draft storage key for each player
-    private func draftKey() -> String? {
 
-        guard FirebaseApp.app() != nil,
-              let userID = Auth.auth().currentUser?.uid else {
+    // Saves the player's quiz in My Quizzes
+    @MainActor
+    private func saveQuizDraft() async {
 
-            return nil
+        guard !isSavingDraft else {
+            return
         }
 
-        return "playerQuizDraft.\(userID)"
-    }
+        isSavingDraft = true
 
-
-    // Saves the player's unfinished quiz
-    private func saveQuizDraft() {
-
-        guard let key = draftKey() else {
-
-            submissionMessage =
-                "Please log in before saving your quiz."
-
-            showSubmissionAlert = true
-            return
+        defer {
+            isSavingDraft = false
         }
 
         let quiz = AdminQuizItem(
@@ -107,11 +105,8 @@ struct CreatingAQuiz: View {
 
         do {
 
-            let data = try JSONEncoder().encode(quiz)
-
-            UserDefaults.standard.set(
-                data,
-                forKey: key
+            try await PlayerQuizService().saveQuiz(
+                quiz: quiz
             )
 
             showSavedPopup = true
@@ -119,54 +114,8 @@ struct CreatingAQuiz: View {
         } catch {
 
             submissionMessage = error.localizedDescription
-            showSubmissionAlert = true
-        }
-    }
-
-
-    // Retrieves the player's saved quiz
-    private func loadSavedQuiz() {
-
-        guard let key = draftKey(),
-              let data = UserDefaults.standard.data(
-                forKey: key
-              ) else {
-
-            return
-        }
-
-        do {
-
-            let quiz = try JSONDecoder().decode(
-                AdminQuizItem.self,
-                from: data
-            )
-
-            quiztitle = quiz.title
-            selectedCategory = quiz.category
-            selectedDifficulty = quiz.difficulty
-            timerEnabled = quiz.timerEnabled
-            timerValue = quiz.timerValue
-            questions = quiz.questions
-
-        } catch {
-
-            submissionMessage =
-                "Unable to load the saved quiz."
 
             showSubmissionAlert = true
-        }
-    }
-
-
-    // Removes the saved draft after submission
-    private func removeSavedQuiz() {
-
-        if let key = draftKey() {
-
-            UserDefaults.standard.removeObject(
-                forKey: key
-            )
         }
     }
 
@@ -314,7 +263,10 @@ struct CreatingAQuiz: View {
             )
 
             // Removes the draft after successful submission
-            removeSavedQuiz()
+            Task {
+
+                await saveQuizDraft()
+            }
 
             submissionSuccessful = true
 
@@ -450,7 +402,10 @@ struct CreatingAQuiz: View {
                 onConfirm: {
 
                     showSaveConfirmation = false
-                    saveQuizDraft()
+                    
+                    Task {
+                        await saveQuizDraft()
+                    }
                 },
                 onCancel: {
 
@@ -465,9 +420,14 @@ struct CreatingAQuiz: View {
 
             quizPopup(
                 title: "Your quiz has been saved.",
+
                 onConfirm: {
 
                     showSavedPopup = false
+
+                    onSaved?()
+
+                    dismiss()
                 }
             )
         }
@@ -1154,7 +1114,8 @@ struct CreatingAQuiz: View {
                 showSaveConfirmation ||
                 showSavedPopup ||
                 showSubmissionAlert ||
-                isSubmitting
+                isSubmitting ||
+                isSavingDraft
             )
 
 
@@ -1167,15 +1128,6 @@ struct CreatingAQuiz: View {
         .tint(theme.text)
         .hideCustomTabBar()
 
-        // Loads the player's saved draft
-        .onAppear {
-
-            if !didLoadDraft {
-
-                didLoadDraft = true
-                loadSavedQuiz()
-            }
-        }
 
 
         // Opens the AI chatbot

@@ -23,6 +23,9 @@ struct HomePage: View {
     @State private var showPrivateGame = false
     
     @State private var showCreateQuiz = false
+    
+    @State private var showMyQuizzes = false
+    @State private var openMyQuizzesAfterSave = false
 
     // Which play flow is open (nil = none). Setting it presents PlayFlowView.
     @State private var playMode: PlayMode?
@@ -144,8 +147,31 @@ struct HomePage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .tint(theme.text)
-        .fullScreenCover(isPresented: $showCreateQuiz) {
-            CreatingAQuiz()
+        .fullScreenCover(
+            isPresented: $showCreateQuiz,
+
+            onDismiss: {
+
+                if openMyQuizzesAfterSave {
+
+                    openMyQuizzesAfterSave = false
+                    showMyQuizzes = true
+                }
+            }
+
+        ) {
+
+            CreatingAQuiz(
+                onSaved: {
+
+                    openMyQuizzesAfterSave = true
+                }
+            )
+        }
+
+        .fullScreenCover(isPresented: $showMyQuizzes) {
+
+            MyQuizzesView()
         }
        .fullScreenCover(isPresented: $showPrivateGame) {
     PrivateGameView()
