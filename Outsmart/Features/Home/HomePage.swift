@@ -24,6 +24,9 @@ struct HomePage: View {
     
     @State private var showCreateQuiz = false
 
+    // Which play flow is open (nil = none). Setting it presents PlayFlowView.
+    @State private var playMode: PlayMode?
+
     var body: some View {
         ZStack {
             theme.background
@@ -52,7 +55,8 @@ struct HomePage: View {
             LazyVGrid(columns: columns, spacing: 16) {
                 // PLAY NOW
                 Button {
-                    // Take to the Play Now page
+                    // Category → quiz → preview → matchmaking with other players
+                    playMode = .playNow
                 } label: {
                     VStack {
                         Text("⚡")
@@ -66,7 +70,8 @@ struct HomePage: View {
 
                 // PLAY SOLO
                 Button {
-                    // Take to the Play Solo page
+                    // Category → quiz → preview → solo game
+                    playMode = .solo
                 } label: {
                     VStack {
                         Text("🎮")
@@ -94,7 +99,8 @@ struct HomePage: View {
 
                 // PLAY A RANDOM GAME
                 Button {
-                    // Take to the Random Game page
+                    // Straight to "Starting Quiz..." in any open lobby
+                    playMode = .random
                 } label: {
                     VStack {
                         Text("🎲")
@@ -143,7 +149,11 @@ struct HomePage: View {
         }
        .fullScreenCover(isPresented: $showPrivateGame) {
     PrivateGameView()
-} 
+}
+        // ⭐️ Play Now / Play Solo / Join a random Game all open the same play flow
+        .fullScreenCover(item: $playMode) { mode in
+            PlayFlowView(mode: mode)
+        }
     }
 }
 

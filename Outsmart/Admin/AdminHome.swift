@@ -4,6 +4,7 @@
 //
 //  Created by Zaherah Kadhem on BP-36-201-15 on 24/12/2026.
 //
+//
 
 import SwiftUI
 import FirebaseCore
@@ -19,6 +20,8 @@ struct AdminHome: View {
     @State private var showCategoriesPage = false
     @State private var showUsersPage = false
     @State private var showLogoutPopup = false
+    
+    @State private var showReportsPage = false
 
 
     // Creates a statistics card with temporary values
@@ -121,8 +124,7 @@ struct AdminHome: View {
     }
 
     private func openReports() {
-        // Open Reports and Feedback page later
-    }
+        showReportsPage = true    }
 
     private func openUsers() {
         showUsersPage = true
@@ -249,6 +251,11 @@ struct AdminHome: View {
 
         .fullScreenCover(isPresented: $showQuizRequests) {
             AdminQuizRequests()
+        }
+        
+        .fullScreenCover(isPresented: $showReportsPage) {
+
+            AdminReports()
         }
 
         // Categories and users navigation

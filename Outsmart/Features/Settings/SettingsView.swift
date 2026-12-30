@@ -102,7 +102,18 @@ struct SettingsView: View {
                             .fontWeight(.bold)
                             .foregroundStyle(theme.text)
 
-                        CustomRow(title: "Send Feedback", icon: "bubble.left")
+                        NavigationLink {
+
+                            HelpCenter()
+                                .hideCustomTabBar()
+
+                        } label: {
+
+                            CustomRow(
+                                title: "Send Feedback",
+                                icon: "bubble.left"
+                            )
+                        }
 
                         Divider()
 

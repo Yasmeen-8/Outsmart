@@ -28,7 +28,11 @@ struct PrivateGameView: View {
 
                 if let game = viewModel.game {
                     if game.status == .started {
-                        QuestionPage() // Play a game (Yasmeen)
+
+                        // Play a game (Yasmeen): to connect, create the lobby with
+                        // PlayService.createLobby(isPrivate: true) and show
+                        // GameSessionView(privateLobby:quiz:) here
+                        Text("Starting game...")
                     } else {
                         PrivateLobbyView(viewModel: viewModel)
                     }

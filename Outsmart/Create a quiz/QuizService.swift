@@ -39,6 +39,16 @@ class QuizService {
             .document(quiz.id)
             .setData(data)
     }
+    
+    // Updates the existing quiz in Firebase
+    func updateQuiz(quiz: AdminQuizItem) async throws {
+
+        let data = try Firestore.Encoder().encode(quiz)
+
+        try await db.collection("quizzes")
+            .document(quiz.id)
+            .updateData(data)
+    }
 
     // Retrieves all quizzes from Firebase
     func getQuizzes() async throws -> [AdminQuizItem] {
