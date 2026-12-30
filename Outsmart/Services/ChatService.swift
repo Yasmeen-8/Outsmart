@@ -65,6 +65,14 @@ class ChatService {
         ])
     }
     
+    func deleteConversation(userID: String, friendID: String) async throws {
+        let conversationReference = getConversationReference(userID: userID, friendID: friendID)
+
+        try await conversationReference.updateData([
+            FieldPath(["deletedAtByUser", userID]): FieldValue.serverTimestamp()
+        ])
+    }
+    
     //get messgaes in realtime
     func listenToMessages(userID: String, friendID: String, completion: @escaping (Result<[ChatMessage], Error>) -> Void) -> ListenerRegistration {
         return getMessagesReference(userID: userID, friendID: friendID)
@@ -77,8 +85,8 @@ class ChatService {
                 }
 
                 do {
-                    let messages = try snapshot?.documents.map { document in
-                        try document.data(as: ChatMessage.self)
+                    let messages: [ChatMessage] = try snapshot?.documents.map { document in
+                        try document.data(as: ChatMessage.self, with: .estimate)
                     } ?? []
 
                     completion(.success(Array(messages.reversed())))
@@ -88,21 +96,23 @@ class ChatService {
             }
     }
     
-    func listenToConversations(userID: String, completion: @escaping (Result<[ChatConversation], Error>) -> Void) -> ListenerRegistration {
+    func listenToConversations(userID: String, completion: @escaping (Result<([ChatConversation], Bool), Error>) -> Void) -> ListenerRegistration {
         return db.collection("conversations")
             .whereField("participantIDs", arrayContains: userID)
-            .addSnapshotListener { snapshot, error in
+            .addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
                 if let error = error {
                     completion(.failure(error))
                     return
                 }
 
-                do {
-                    let conversations = try snapshot?.documents.map { document in
-                        try document.data(as: ChatConversation.self, with: .estimate)
-                    } ?? []
+                guard let snapshot = snapshot else { return }
 
-                    completion(.success(conversations))
+                do {
+                    let conversations = try snapshot.documents.map { document in
+                        try document.data(as: ChatConversation.self, with: .estimate)
+                    }
+
+                    completion(.success((conversations, snapshot.metadata.isFromCache)))
                 } catch {
                     completion(.failure(error))
                 }

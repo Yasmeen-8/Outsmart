@@ -7,6 +7,8 @@ struct HomeScreenView: View {
 
     @State private var tabBarViewModel = TabBarViewModel()
     @State private var selectedTab: HomeTab = .home
+    @State private var socialNotification: InAppNotification? = nil
+    @State private var pageNotification: Notification? = nil
 
     let username: String
 
@@ -24,11 +26,11 @@ struct HomeScreenView: View {
                 .toolbar(.hidden, for: .tabBar)
                 .tag(HomeTab.achievements)
 
-            SocialView()
+            SocialView(selectedNotification: $socialNotification)
                 .toolbar(.hidden, for: .tabBar)
                 .tag(HomeTab.friends)
 
-            NotificationsView(notificationViewModel: notificationViewModel)
+            NotificationsView(notificationViewModel: notificationViewModel, selectedNotification: $pageNotification)
                 .toolbar(.hidden, for: .tabBar)
                 .tag(HomeTab.notifications)
 
@@ -43,6 +45,18 @@ struct HomeScreenView: View {
         }
         .background(theme.background.ignoresSafeArea())
         .environment(tabBarViewModel)
+        .onChange(of: notificationViewModel.selectedNotification?.id, initial: true) { _, _ in
+            guard let banner = notificationViewModel.selectedNotification else { return }
+            switch banner {
+            case .chat:
+                selectedTab = .friends
+                socialNotification = banner
+            case .notification(let notification):
+                selectedTab = .notifications
+                pageNotification = notification
+            }
+            notificationViewModel.selectedNotification = nil
+        }
     }
 }//End of the Home screen View
 

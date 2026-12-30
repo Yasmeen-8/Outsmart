@@ -67,7 +67,6 @@ struct FriendshipActions: View {
             } else {
                 switch status {
 
-                // MARK: - Add Friend
                 case .notFriends:
                     Button {
                         sendRequest()
@@ -83,7 +82,6 @@ struct FriendshipActions: View {
                         }
                     }
 
-                // MARK: - Cancel Request
                 case .outgoingRequest:
                     Button {
                         cancelRequest()
@@ -106,7 +104,6 @@ struct FriendshipActions: View {
                         }
                     }
 
-                // MARK: - Accept and Decline Request
                 case .incomingRequest:
                     HStack(spacing: style == .compact ? 8 : 15) {
                         Button {
@@ -144,7 +141,6 @@ struct FriendshipActions: View {
                         }
                     }
 
-                // MARK: - Remove Friend
                 case .friends:
                     if style == .fullWidth {
                         Button {
@@ -196,7 +192,6 @@ struct FriendshipActions: View {
         .disabled(isProcessing || friendshipViewModel.isLoading)
     }
 
-    // MARK: - Full Width Button Design
     private func fullWidthLabel(title: String, outlined: Bool = false) -> some View {
         Text(title)
             .font(.system(size: 16))
@@ -212,7 +207,6 @@ struct FriendshipActions: View {
             )
     }
 
-    // MARK: - Send Friend Request
     private func sendRequest() {
         guard let currentPlayer = auth.player else { return }
 
@@ -227,7 +221,6 @@ struct FriendshipActions: View {
         }
     }
 
-    // MARK: - Cancel Friend Request
     private func cancelRequest() {
         guard let currentPlayer = auth.player else { return }
 
@@ -246,7 +239,6 @@ struct FriendshipActions: View {
         }
     }
 
-    // MARK: - Accept Friend Request
     private func acceptRequest() {
         guard let request = friendshipViewModel.incomingRequests.first(where: { $0.senderID == player.id }) else {
             return
@@ -263,7 +255,6 @@ struct FriendshipActions: View {
         }
     }
 
-    // MARK: - Decline Friend Request
     private func declineRequest() {
         guard let currentPlayer = auth.player else { return }
 
@@ -282,7 +273,6 @@ struct FriendshipActions: View {
         }
     }
 
-    // MARK: - Remove Friend
     private func removeFriend() {
         onUnfriend(player)
     }

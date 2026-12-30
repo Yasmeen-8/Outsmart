@@ -319,19 +319,24 @@ class FriendshipService {
     
     // Search for players by username
     func searchPlayers(username: String, currentUserID: String) async throws -> [PublicProfile] {
-        let snapshot = try await db.collection("publicProfiles")
-            .whereField("username", isGreaterThanOrEqualTo: username)
-            .whereField("username", isLessThanOrEqualTo: username + "\u{f8ff}")
-            .limit(to: 20)
-            .getDocuments()
+        let search = username.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+        guard !search.isEmpty else { return [] }
+
+        let snapshot = try await db.collection("publicProfiles").getDocuments()
 
         let profiles = try snapshot.documents.map { document in
             try document.data(as: PublicProfile.self)
         }
 
-        return profiles.filter { profile in
-            profile.id != currentUserID
+        let results = profiles.filter { profile in
+            profile.id != currentUserID &&
+            profile.username.lowercased().hasPrefix(search)
+        }.sorted {
+            $0.username.lowercased() < $1.username.lowercased()
         }
+
+        return Array(results.prefix(20))
     }
     
     // Retrieve a player's public profile

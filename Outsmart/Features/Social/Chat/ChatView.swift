@@ -8,7 +8,6 @@
 import SwiftUI
 
 struct ChatView: View {
-
     @Environment(AuthViewModel.self) private var auth
     @Environment(ThemeViewModel.self) private var themeViewModel
     @Environment(ConversationsViewModel.self) private var conversationsViewModel
@@ -24,13 +23,23 @@ struct ChatView: View {
         return themeViewModel.selectedTheme
     }
 
+    private var visibleMessages: [ChatMessage] {
+        guard conversationsViewModel.hasLoadedConversations else { return [] }
+        guard let userID = auth.userID else { return [] }
+
+        guard let deletedAt = conversationsViewModel.getDeletionDate(userID: userID, friendID: friend.id) else {
+            return chatViewModel.messages
+        }
+
+        return chatViewModel.messages.filter { $0.createdAt > deletedAt }
+    }
+
     var body: some View {
         ZStack {
             theme.background
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-
                 // Chat Header
                 HStack(spacing: 12) {
                     Button {
@@ -69,12 +78,13 @@ struct ChatView: View {
                 Divider()
 
                 // Messages List
-                if chatViewModel.isLoading {
+                if chatViewModel.isLoading || (!conversationsViewModel.hasLoadedConversations && conversationsViewModel.errorMessage.isEmpty) {
                     CustomLoadingView()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if chatViewModel.messages.isEmpty {
+
+                } else if visibleMessages.isEmpty {
                     VStack(spacing: 12) {
-                        if !chatViewModel.errorMessage.isEmpty {
+                        if !chatViewModel.errorMessage.isEmpty || !conversationsViewModel.errorMessage.isEmpty {
                             Image(systemName: "exclamationmark.triangle")
                                 .font(.system(size: 45))
                                 .foregroundStyle(theme.text)
@@ -83,14 +93,20 @@ struct ChatView: View {
                                 .font(.system(size: 18, weight: .semibold))
                                 .foregroundStyle(theme.text)
 
-                            Text(chatViewModel.errorMessage)
+                            Text(!conversationsViewModel.errorMessage.isEmpty ? conversationsViewModel.errorMessage : chatViewModel.errorMessage)
                                 .font(.system(size: 14))
                                 .foregroundStyle(theme.secondaryText)
                                 .multilineTextAlignment(.center)
 
                             CustomButton(title: "Retry") {
                                 guard let userID = auth.userID else { return }
-                                chatViewModel.startListening(userID: userID, friendID: friend.id)
+
+                                if !conversationsViewModel.hasLoadedConversations {
+                                    conversationsViewModel.stopListening()
+                                    conversationsViewModel.startListening(userID: userID)
+                                }
+
+                                chatViewModel.retryListening(userID: userID, friendID: friend.id)
                             }
                         } else {
                             Image(systemName: "bubble.left.and.bubble.right")
@@ -108,11 +124,12 @@ struct ChatView: View {
                     }
                     .padding(24)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView {
                             LazyVStack(spacing: 12) {
-                                ForEach(chatViewModel.messages) { message in
+                                ForEach(visibleMessages) { message in
                                     MessageBubble(message: message, isSentByMe: message.senderID == auth.userID)
                                         .id(message.id)
                                 }
@@ -120,7 +137,7 @@ struct ChatView: View {
                             .padding(.vertical, 16)
                         }
                         .defaultScrollAnchor(.bottom)
-                        .onChange(of: chatViewModel.messages.last?.id) { _, newMessageID in
+                        .onChange(of: visibleMessages.last?.id) { _, newMessageID in
                             if let newMessageID {
                                 withAnimation(.easeOut(duration: 0.2)) {
                                     proxy.scrollTo(newMessageID, anchor: .bottom)
@@ -129,9 +146,9 @@ struct ChatView: View {
                         }
                     }
                 }
-                
+
                 // Chat Error
-                if !chatViewModel.errorMessage.isEmpty && !chatViewModel.messages.isEmpty {
+                if !chatViewModel.errorMessage.isEmpty && !visibleMessages.isEmpty {
                     Text(chatViewModel.errorMessage)
                         .font(.system(size: 13))
                         .foregroundStyle(theme.text)
@@ -139,7 +156,7 @@ struct ChatView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                 }
-                
+
                 // Message Composer
                 HStack(spacing: 12) {
                     TextField("Type a message...", text: $chatViewModel.messageText, axis: .vertical)
@@ -179,8 +196,8 @@ struct ChatView: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .disabled(chatViewModel.isLoading || chatViewModel.isSending || chatViewModel.messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || chatViewModel.messageText.utf8.count > 4000)
-                    .opacity(chatViewModel.messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || chatViewModel.messageText.utf8.count > 4000 ? 0.5 : 1)
+                    .disabled(!conversationsViewModel.hasLoadedConversations || chatViewModel.isLoading || chatViewModel.isSending || chatViewModel.messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || chatViewModel.messageText.utf8.count > 4000)
+                    .opacity(!conversationsViewModel.hasLoadedConversations || chatViewModel.isLoading || chatViewModel.messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || chatViewModel.messageText.utf8.count > 4000 ? 0.5 : 1)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
@@ -196,18 +213,34 @@ struct ChatView: View {
                 return
             }
 
+            if scenePhase == .active {
+                conversationsViewModel.openConversation(userID: userID, friendID: friend.id)
+            }
+
             chatViewModel.startListening(userID: userID, friendID: friend.id)
         }
-        .task(id: scenePhase == .active ? chatViewModel.messages.last?.id : nil) {
+        .task(id: scenePhase == .active ? visibleMessages.last?.id : nil) {
             guard scenePhase == .active else { return }
             guard let userID = auth.userID else { return }
-            guard !chatViewModel.isLoading else { return }
+            guard !chatViewModel.isLoading, !visibleMessages.isEmpty else { return }
 
             await chatViewModel.markLatestMessageAsRead(userID: userID, friendID: friend.id)
         }
+        .onChange(of: scenePhase) { _, newPhase in
+            guard let userID = auth.userID else { return }
+
+            if newPhase == .active {
+                conversationsViewModel.openConversation(userID: userID, friendID: friend.id)
+            } else {
+                conversationsViewModel.closeConversation(userID: userID, friendID: friend.id)
+            }
+        }
         .onDisappear {
+            if let userID = auth.userID {
+                conversationsViewModel.closeConversation(userID: userID, friendID: friend.id)
+            }
+
             chatViewModel.stopListening()
         }
     }
-    
 }

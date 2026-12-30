@@ -7,6 +7,7 @@
 
 import Foundation
 import FirebaseFirestore
+import UserNotifications
 
 class NotificationService {
     private let db = Firestore.firestore()
@@ -30,22 +31,9 @@ class NotificationService {
     }
 
     // Create a new notification
-    // Send a notification directly to Firebase
     func sendNotification(recipientID: String, senderID: String? = nil, type: NotificationType, title: String, message: String, relatedID: String? = nil) async throws {
         let notification = try prepareNotification(recipientID: recipientID, senderID: senderID, type: type, title: title, message: message, relatedID: relatedID)
         try await notification.reference.setData(notification.data)
-    }
-
-    // Retrieve all notifications belonging to an account
-    func getNotifications(userID: String) async throws -> [Notification] {
-        let snapshot = try await db.collection("notifications")
-            .whereField("recipientID", isEqualTo: userID)
-            .order(by: "createdAt", descending: true)
-            .getDocuments()
-
-        return try snapshot.documents.map { document in
-            try document.data(as: Notification.self)
-        }
     }
 
     // Mark all unread notifications as read
@@ -61,11 +49,11 @@ class NotificationService {
     }
 
     // Listen for real-time notification changes
-    func listenToNotifications(userID: String, completion: @escaping (Result<[Notification], Error>) -> Void) -> ListenerRegistration {
+    func listenToNotifications(userID: String, completion: @escaping (Result<([Notification], Bool), Error>) -> Void) -> ListenerRegistration {
         return db.collection("notifications")
             .whereField("recipientID", isEqualTo: userID)
             .order(by: "createdAt", descending: true)
-            .addSnapshotListener { snapshot, error in
+            .addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
                 if let error = error {
                     completion(.failure(error))
                     return
@@ -78,10 +66,27 @@ class NotificationService {
                         try document.data(as: Notification.self)
                     }
 
-                    completion(.success(notifications))
+                    completion(.success((notifications, snapshot.metadata.isFromCache)))
                 } catch {
                     completion(.failure(error))
                 }
             }
+    }
+    
+    //request player permission to recive notifications
+    func requestPermission() async throws -> Bool {
+        return try await UNUserNotificationCenter.current()
+            .requestAuthorization(options: [.alert, .sound])
+    }
+    
+    func showNotification(id: String, title: String, body: String) async throws {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+
+        let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
+
+        try await UNUserNotificationCenter.current().add(request)
     }
 }

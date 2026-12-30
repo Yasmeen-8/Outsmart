@@ -13,7 +13,6 @@ class UserService {
     private let db = Firestore.firestore()
     
     //create Player
-    // Create Player
     func createPlayer(player: Player) async throws {
         let publicProfile = PublicProfile(player: player)
 
@@ -117,13 +116,8 @@ class UserService {
     
     // Update player email
     func updateEmail(userID: String, newEmail: String) async throws {
-        try await Firestore.firestore().collection("players").document(userID).updateData([
+        try await db.collection("players").document(userID).updateData([
             "email": newEmail
         ])
-    }
-    
-    // Delete player document
-    func deletePlayer(userID: String) async throws {
-        try await Firestore.firestore().collection("players").document(userID).delete()
     }
 }

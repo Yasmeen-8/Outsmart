@@ -153,13 +153,6 @@ struct SettingsView: View {
                     CustomButton(title: "Log Out") {
                         showLogoutPopup = true
                     }
-
-                    Button {
-                        // Delete account functionality
-                    } label: {
-                        Text("Delete Account")
-                            .foregroundStyle(theme.text)
-                    }
                 }
                 .padding(.horizontal, 25)
                 .padding(.bottom, 15)

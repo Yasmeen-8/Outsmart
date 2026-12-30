@@ -15,4 +15,5 @@ struct ChatConversation: Identifiable, Codable {
     var lastMessageID: String
     var lastSenderID: String
     var lastReadMessageIDs: [String: String]?
+    var deletedAtByUser: [String: Date]? = nil
 }

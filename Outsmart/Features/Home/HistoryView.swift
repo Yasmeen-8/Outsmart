@@ -11,13 +11,18 @@
 import SwiftUI
 
 struct HistoryView: View {
-
     @Environment(AuthViewModel.self) private var auth
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
     @State private var viewModel = HistoryViewModel()
-    @State private var selectedMode: GameMode? = nil   // nil = show all
+    @State private var selectedMode: GameMode? = nil
 
     // Only used by the Xcode preview (skips Firestore)
     var previewRecords: [GameRecord]? = nil
+
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
 
     private var filteredRecords: [GameRecord] {
         guard let selectedMode else { return viewModel.records }
@@ -25,18 +30,15 @@ struct HistoryView: View {
     }
 
     var body: some View {
-
         ZStack {
-
-            AppColors.lightBeige
+            theme.background
                 .ignoresSafeArea()
 
             VStack(spacing: 16) {
-
                 Text("History")
                     .font(.system(size: 32))
                     .fontWeight(.bold)
-                    .foregroundStyle(AppColors.darkRed)
+                    .foregroundStyle(theme.text)
 
                 // Mode filter
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -57,7 +59,7 @@ struct HistoryView: View {
                 // Content
                 if viewModel.isLoading {
                     ProgressView()
-                        .tint(AppColors.darkRed)
+                        .tint(theme.text)
                         .frame(maxHeight: .infinity)
 
                 } else if !viewModel.errorMessage.isEmpty {
@@ -71,16 +73,16 @@ struct HistoryView: View {
                     VStack(spacing: 10) {
                         Image(systemName: "clock.arrow.circlepath")
                             .font(.system(size: 50))
-                            .foregroundStyle(.gray)
+                            .foregroundStyle(theme.secondaryText)
 
                         Text("No games yet")
                             .font(.system(size: 20))
                             .fontWeight(.semibold)
-                            .foregroundStyle(.black)
+                            .foregroundStyle(theme.bodyText)
 
                         Text("Games you finish will show up here.")
                             .font(.system(size: 16))
-                            .foregroundStyle(.gray)
+                            .foregroundStyle(theme.secondaryText)
                     }
                     .frame(maxHeight: .infinity)
 
@@ -99,6 +101,8 @@ struct HistoryView: View {
             .frame(maxWidth: 450)
             .padding(.top, 10)
         }
+        .tint(theme.text)
+        .hideCustomTabBar()
         .task {
             if let previewRecords {
                 viewModel.records = previewRecords
@@ -111,33 +115,36 @@ struct HistoryView: View {
 
 // One game in the list
 struct HistoryCard: View {
+    @Environment(ThemeViewModel.self) private var themeViewModel
 
     let record: GameRecord
 
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
+
     var body: some View {
-
         HStack(spacing: 14) {
-
             Text(record.mode.icon)
                 .font(.system(size: 28))
                 .frame(width: 52, height: 52)
-                .background(AppColors.lightBlue.opacity(0.6))
+                .background(theme.gameButtonBlue.opacity(0.6))
                 .clipShape(Circle())
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(record.quizTitle)
                     .font(.system(size: 18))
                     .fontWeight(.semibold)
-                    .foregroundStyle(.black)
+                    .foregroundStyle(theme.bodyText)
                     .lineLimit(1)
 
                 Text("\(record.mode.rawValue) • \(record.category)")
                     .font(.system(size: 14))
-                    .foregroundStyle(.gray)
+                    .foregroundStyle(theme.secondaryText)
 
                 Text(record.playedAt.formatted(date: .abbreviated, time: .shortened))
                     .font(.system(size: 13))
-                    .foregroundStyle(.gray)
+                    .foregroundStyle(theme.secondaryText)
             }
 
             Spacer()
@@ -146,45 +153,50 @@ struct HistoryCard: View {
                 Text("\(record.score) pts")
                     .font(.system(size: 18))
                     .fontWeight(.bold)
-                    .foregroundStyle(AppColors.darkRed)
+                    .foregroundStyle(theme.text)
 
                 Text("\(record.correctAnswers)/\(record.totalQuestions) correct")
                     .font(.system(size: 13))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(theme.bodyText)
 
                 if let placement = record.placement, record.playerCount > 1 {
                     Text(placement == 1 ? "🏆 Won" : "#\(placement) of \(record.playerCount)")
                         .font(.system(size: 13))
                         .fontWeight(.semibold)
-                        .foregroundStyle(.black)
+                        .foregroundStyle(theme.bodyText)
                 }
             }
         }
         .padding(14)
-        .background(.white.opacity(0.7))
+        .background(theme.surface)
         .cornerRadius(15)
     }
 }
 
 // Capsule button used for the mode filter
 struct FilterChip: View {
+    @Environment(ThemeViewModel.self) private var themeViewModel
 
     let title: String
     let isSelected: Bool
     let action: () -> Void
+
+    private var theme: AppTheme {
+        return themeViewModel.selectedTheme
+    }
 
     var body: some View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 15))
                 .fontWeight(.medium)
-                .foregroundStyle(isSelected ? AppColors.lightBeige : AppColors.darkRed)
+                .foregroundStyle(isSelected ? theme.buttonText : theme.text)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .background(isSelected ? AppColors.darkRed : Color.white)
+                .background(isSelected ? theme.primary : theme.surface)
                 .clipShape(Capsule())
                 .overlay {
-                    Capsule().stroke(AppColors.darkRed, lineWidth: 1)
+                    Capsule().stroke(theme.border, lineWidth: 1)
                 }
         }
     }
@@ -195,4 +207,6 @@ struct FilterChip: View {
         HistoryView(previewRecords: GameRecord.samples)
     }
     .environment(AuthViewModel())
+    .environment(ThemeViewModel())
+    .environment(TabBarViewModel())
 }

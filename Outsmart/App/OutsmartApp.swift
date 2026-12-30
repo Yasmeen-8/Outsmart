@@ -2,13 +2,17 @@ import SwiftUI
 import UIKit
 import FirebaseCore
 import FirebaseAppCheck
+import UserNotifications
 
-class AppDelegate: NSObject, UIApplicationDelegate {
+class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
 
-    func application(_ application: UIApplication,
-                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
         return true
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        return [.banner, .sound]
     }
 }
 
@@ -38,8 +42,10 @@ struct OutsmartApp: App {
 
         FirebaseApp.configure()
 
-        _notificationViewModel = State(initialValue: NotificationViewModel())
-        _conversationsViewModel = State(initialValue: ConversationsViewModel())
+        let notifications = NotificationViewModel()
+
+        _notificationViewModel = State(initialValue: notifications)
+        _conversationsViewModel = State(initialValue: ConversationsViewModel(notificationViewModel: notifications))
     }
 
     var body: some Scene {
@@ -98,6 +104,20 @@ struct OutsmartApp: App {
                     LoginView()
                 }
             }
+            .overlay(alignment: .top) {
+                if let banner = notificationViewModel.activeBanner, auth.userID != nil {
+                    NotificationBanner(banner: banner, onDismiss: {
+                        notificationViewModel.dismissBanner()
+                    }, onTap: {
+                        notificationViewModel.openBanner(banner)
+                    })
+                    .id(banner.id)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .animation(.easeInOut(duration: 0.25), value: notificationViewModel.activeBanner?.id)            .animation(.easeInOut(duration: 0.25), value: notificationViewModel.activeBanner?.id)
             .modifier(SystemAppearanceModifier(themeViewModel: themeViewModel))
             .preferredColorScheme(themeViewModel.appearancePreference.colorScheme)
             .task {
@@ -108,15 +128,14 @@ struct OutsmartApp: App {
                 }
             }
             .task(id: auth.userID) {
-
                 if let userID = auth.userID {
                     notificationViewModel.startListening(userID: userID)
+                    await notificationViewModel.requestNotificationPermission()
                 } else {
                     notificationViewModel.stopListening()
                 }
             }
-            .task(id: auth.player?.id) {
-
+            .task(id: auth.player?.id == auth.userID ? auth.userID : nil) {
                 if let playerID = auth.player?.id, playerID == auth.userID {
                     conversationsViewModel.startListening(userID: playerID)
                 } else {
@@ -128,16 +147,15 @@ struct OutsmartApp: App {
         .environment(notificationViewModel)
         .environment(themeViewModel)
         .environment(conversationsViewModel)
-        .onChange(of: scenePhase) { _, newPhase in
+        .onChange(of: scenePhase, initial: true) { _, newPhase in
+            notificationViewModel.updateAppActivity(isInBackground: newPhase == .background)
 
             if newPhase == .active && auth.player != nil && !auth.isCheckingSession {
-
                 Task {
                     await auth.syncEmail()
                 }
             }
-        }
-    }
+        }    }
 }
 
 // Observes appearance changes inside the window
