@@ -30,19 +30,53 @@ class AdminUserService {
             }
     }
 
-    // Ban or unban a player
-    func setBanned(userID: String, isBanned: Bool) async throws {
-        var data: [String: Any] = ["isBanned": isBanned]
+    // Bans or unbans a player
+    func setBanned(
+        userID: String,
+        durationSeconds: Int?
+    ) async throws {
 
-        // Clear any ban details when the player is unbanned
-        if !isBanned {
+        var data: [String: Any] = [:]
+
+        if let durationSeconds {
+
+            // Validates the ban duration
+            guard durationSeconds > 0,
+                  durationSeconds <= 35_999_999 else {
+
+                throw NSError(
+                    domain: "AdminUserService",
+                    code: 1,
+                    userInfo: [
+                        NSLocalizedDescriptionKey: "Invalid ban duration."
+                    ]
+                )
+            }
+
+            // Calculates when the ban will expire
+            let expirationDate = Date().addingTimeInterval(
+                TimeInterval(durationSeconds)
+            )
+
+            data["isBanned"] = true
+            data["banReason"] = "Temporarily banned by an administrator."
+            data["bannedUntil"] = Timestamp(date: expirationDate)
+
+        } else {
+
+            // Removes the player's ban
+            data["isBanned"] = false
             data["banReason"] = FieldValue.delete()
             data["bannedUntil"] = FieldValue.delete()
         }
 
-        try await db.collection(playersCollection).document(userID).updateData(data)
+        // Updates the player's account in Firebase
+        try await db.collection(playersCollection)
+            .document(userID)
+            .updateData(data)
     }
-
+    
+    
     // Delete a player's document from the players collection
     func deletePlayer(userID: String) async throws {
         try await db.collection(playersCollection).document(userID).delete()
@@ -88,6 +122,8 @@ class AdminUsersViewModel {
     var players: [Player] = []
     var searchText = ""
     var isLoading = false
+    
+    var banErrorMessage = ""
 
     // Players filtered by the search bar text (matches name or username)
     var filteredPlayers: [Player] {
@@ -126,15 +162,31 @@ class AdminUsersViewModel {
         playersListener = nil
     }
 
-    // Toggles the ban state of a player
-    func toggleBan(_ player: Player) async {
+    // Applies or removes a player's ban
+    func updateBan(
+        _ player: Player,
+        durationSeconds: Int?
+    ) async {
+
         isLoading = true
-        defer { isLoading = false }
+        banErrorMessage = ""
+
+        defer {
+            isLoading = false
+        }
 
         do {
-            try await userService.setBanned(userID: player.id, isBanned: !player.isBanned)
+
+            try await userService.setBanned(
+                userID: player.id,
+                durationSeconds: durationSeconds
+            )
+
         } catch {
-            // The listener keeps the list unchanged if the update fails
+
+            banErrorMessage = error.localizedDescription
+
+            print("Ban update failed: \(error)")
         }
     }
 
@@ -205,17 +257,26 @@ struct AdminUsers: View {
                 }
             }
 
-            // Ban / unban confirmation popup
+            // Ban duration and confirmation popups
             if let player = playerToBan {
-                ConfirmationPopup(
-                    message: player.isBanned
-                        ? "Are you sure you want to unban @\(player.username)?"
-                        : "Are you sure you want to ban @\(player.username)?",
-                    confirmTitle: player.isBanned ? "Unban" : "Ban",
-                    onCancel: { playerToBan = nil },
-                    onConfirm: {
+
+                AdminBanPopup(
+                    player: player,
+                    onCancel: {
+
                         playerToBan = nil
-                        Task { await viewModel.toggleBan(player) }
+                    },
+                    onConfirm: { duration in
+
+                        playerToBan = nil
+
+                        Task {
+
+                            await viewModel.updateBan(
+                                player,
+                                durationSeconds: duration
+                            )
+                        }
                     }
                 )
             }
@@ -303,10 +364,19 @@ struct AdminUserCard: View {
             }
 
             HStack(spacing: 10) {
-                Button(action: onBan) {
-                    AdminCardButtonLabel(title: player.isBanned ? "Unban user" : "Ban user")
+                // Updates the button automatically when a ban expires
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+
+                    Button(action: onBan) {
+
+                        AdminCardButtonLabel(
+                            title: player.isBanActive(at: context.date)
+                                ? "Unban user"
+                                : "Ban user"
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
 
                 Button(action: onViewProfile) {
                     AdminCardButtonLabel(title: "View profile")
@@ -400,16 +470,26 @@ struct AdminUserProfileView: View {
                         .padding(.bottom, 30)
                 }
 
+                // Ban duration and confirmation popups
                 if showBanConfirmation {
-                    ConfirmationPopup(
-                        message: player.isBanned
-                            ? "Are you sure you want to unban @\(player.username)?"
-                            : "Are you sure you want to ban @\(player.username)?",
-                        confirmTitle: player.isBanned ? "Unban" : "Ban",
-                        onCancel: { showBanConfirmation = false },
-                        onConfirm: {
+
+                    AdminBanPopup(
+                        player: player,
+                        onCancel: {
+
                             showBanConfirmation = false
-                            Task { await viewModel.toggleBan(player) }
+                        },
+                        onConfirm: { duration in
+
+                            showBanConfirmation = false
+
+                            Task {
+
+                                await viewModel.updateBan(
+                                    player,
+                                    durationSeconds: duration
+                                )
+                            }
                         }
                     )
                 }
@@ -419,6 +499,20 @@ struct AdminUserProfileView: View {
 
             if viewModel.isLoading {
                 CustomLoadingView()
+            }
+            
+            // Displays any errors when banning or unbanning a player
+            if !viewModel.banErrorMessage.isEmpty {
+
+                CustomPopup(
+                    title: "Error",
+                    message: viewModel.banErrorMessage,
+                    primaryButtonText: "OK",
+                    primaryAction: {
+
+                        viewModel.banErrorMessage = ""
+                    }
+                )
             }
         }
         .animation(.easeInOut(duration: 0.2), value: showBanConfirmation)
@@ -457,12 +551,23 @@ struct AdminUserProfileView: View {
                     .padding(.horizontal, 20)
             }
 
-            // Ban / unban button
-            CustomButton(title: player.isBanned ? "Unban" : "Ban", action: {
-                showBanConfirmation = true
-            }, width: 180)
-            .font(.system(size: 22, weight: .medium))
-            .padding(.vertical, 5)
+            // Ban and unban button
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+
+                CustomButton(
+                    title: player.isBanActive(at: context.date)
+                        ? "Unban"
+                        : "Ban",
+                    action: {
+
+                        showBanConfirmation = true
+                    },
+                    width: 180
+                )
+
+                .font(.system(size: 22, weight: .medium))
+                .padding(.vertical, 5)
+            }
 
             // Level and XP
             VStack(spacing: 10) {
