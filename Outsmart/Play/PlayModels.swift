@@ -10,11 +10,12 @@ import Foundation
 
 // MARK: - Play Mode
 
-// The three ways a player can start a game from the Home page.
+// The ways a player can start a game from the Home page.
 enum PlayMode: String, Identifiable {
-    case playNow     // Pick category → quiz → preview → matchmaking lobby with other players
-    case solo        // Pick category → quiz → preview → play alone
-    case random      // Skip all pickers → join any open lobby (or a random quiz's lobby)
+    case playNow      // Pick category → quiz → preview → matchmaking lobby with other players
+    case solo         // Pick category → quiz → preview → play alone
+    case random       // Skip all pickers → join any open lobby (or a random quiz's lobby)
+    case privateGame  // Pick category → quiz → invite friends → private lobby (or join with a code)
 
     var id: String { rawValue }
 
@@ -25,7 +26,11 @@ enum PlayMode: String, Identifiable {
 
     // Converts to the GameMode used by the existing history system (GameRecord.swift)
     var historyMode: GameMode {
-        self == .solo ? .solo : .random
+        switch self {
+        case .solo: return .solo
+        case .privateGame: return .privateGame
+        case .playNow, .random: return .random
+        }
     }
 }
 /*
@@ -127,6 +132,7 @@ nonisolated struct MatchLobby: Identifiable, Codable {
 nonisolated struct SoloScore: Identifiable, Codable {
     var id: String               // The player's UID (one document per player per quiz)
     var username: String
+    var profileImage: String? = nil  // Optional so scores saved before this field existed still load
     var score: Int
     var correctAnswers: Int
     var totalQuestions: Int

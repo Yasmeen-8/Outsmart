@@ -94,8 +94,8 @@ struct GameSessionView: View {
         Task {
             await viewModel.leaveGame()
 
-            // Random games start at the root of the flow, so there's nothing to go back to
-            if viewModel.mode == .random {
+            // Random and private games aren't pushed on a navigation stack, so there's nothing to go back to
+            if viewModel.mode == .random || viewModel.mode == .privateGame {
                 closePlayFlow()
             } else {
                 dismiss()

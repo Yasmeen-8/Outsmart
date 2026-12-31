@@ -7,16 +7,22 @@
 
 import SwiftUI
 
-// Lets any screen inside the flow close the whole flow and go back to Home
 extension EnvironmentValues {
+    // Lets any screen inside the flow close the whole flow and go back to Home
     @Entry var closePlayFlow: () -> Void = {}
+
+    // Set by the Private Game flow: tapping a quiz in PickAQuiz hands it back here
+    // instead of opening QuizPreviewView (nil = normal Play Now / Solo behaviour)
+    @Entry var pickPrivateGameQuiz: ((AdminQuizItem) -> Void)? = nil
 }
 /*
  HOW IT WORKS:
  The flow is several screens deep (category → quiz list → preview → game → results).
- Instead of passing a "close" closure through every initializer, PlayFlowView puts
- one into the environment and any screen can call `closePlayFlow()` (e.g. the Done
- button on the results page or the X button during a quiz).
+ Instead of passing closures through every initializer, they live in the environment:
+ - `closePlayFlow()` is called by e.g. the Done button on the results page or the X
+   button during a quiz.
+ - `pickPrivateGameQuiz` lets the Private Game reuse ChooseCategoryView and PickAQuiz
+   unchanged; only the final tap on a quiz behaves differently.
  */
 
 struct PlayFlowView: View {
@@ -25,15 +31,23 @@ struct PlayFlowView: View {
     let mode: PlayMode
 
     var body: some View {
-        NavigationStack {
+        Group {
             switch mode {
             case .playNow, .solo:
                 // Play Now / Play Solo: category → quiz → preview → loading → quiz
-                ChooseCategoryView(mode: mode)
+                NavigationStack {
+                    ChooseCategoryView(mode: mode)
+                }
 
             case .random:
                 // Join a random Game: straight to the "Starting Quiz..." screen
-                GameSessionView(mode: .random, quiz: nil)
+                NavigationStack {
+                    GameSessionView(mode: .random, quiz: nil)
+                }
+
+            case .privateGame:
+                // Private Game: category → quiz → invite friends → lobby → quiz
+                PrivateGameConnection()
             }
         }
         .environment(\.closePlayFlow, { dismiss() })
@@ -41,9 +55,10 @@ struct PlayFlowView: View {
 }
 /*
  HOW IT WORKS:
- HomePage sets a `PlayMode` and presents this view. One NavigationStack hosts every
- screen of the flow, so the back buttons pop naturally between them. The ThemeViewModel
- and AuthViewModel environment objects are inherited from HomePage automatically.
+ HomePage sets a `PlayMode` and presents this view. One NavigationStack hosts the
+ screens of each flow, so the back buttons pop naturally between them. The Private
+ Game manages its own stack (see PrivateGameConnection). The ThemeViewModel and
+ AuthViewModel environment objects are inherited from HomePage automatically.
  */
 
 #Preview {

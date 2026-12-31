@@ -14,6 +14,9 @@ struct ChooseCategoryView: View {
 
     let mode: PlayMode
 
+    // Private Game only: shows "Or: Join Game" under the categories
+    var onJoinWithCode: (() -> Void)? = nil
+
     // Reuses the admin's category view model: same "Categories" collection, same search
     @State private var viewModel = CategoryViewModel()
     @State private var showSuggestionPopup = false
@@ -35,7 +38,7 @@ struct ChooseCategoryView: View {
 
             VStack(spacing: 20) {
                 // Header
-                PlayHeader(title: "Choose a category to play", onBack: closePlayFlow)
+                PlayHeader(title: mode == .privateGame ? "Private Game" : "Choose a category to play", onBack: closePlayFlow)
 
                 CategorySearchBar(text: $viewModel.searchText, placeholder: "Search a category")
                     .padding(.horizontal, 25)
@@ -78,6 +81,20 @@ struct ChooseCategoryView: View {
                     }
                     .font(.system(size: 15))
                     .padding(.vertical, 20)
+                }
+
+                // "Or: Join Game" (Private Game design)
+                if let onJoinWithCode {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Or:")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(theme.bodyText)
+
+                        CustomButton(title: "Join Game", action: onJoinWithCode, width: 190)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .padding(.horizontal, 25)
+                    .padding(.bottom, 20)
                 }
             }
 

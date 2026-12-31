@@ -30,6 +30,9 @@ struct PickAQuiz: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
     @Environment(\.dismiss) private var dismiss
 
+    // Only set inside the Private Game flow (see PlayFlowView.swift)
+    @Environment(\.pickPrivateGameQuiz) private var pickPrivateGameQuiz
+
     let category: QuizCategory
     let mode: PlayMode
 
@@ -93,12 +96,22 @@ struct PickAQuiz: View {
                         }
 
                         ForEach(filteredQuizzes) { quiz in
-                            NavigationLink {
-                                QuizPreviewView(quiz: quiz, mode: mode)
-                            } label: {
-                                PlayQuizRow(quiz: quiz)
+                            if let pickPrivateGameQuiz {
+                                // Private Game: hand the quiz back to PrivateGameConnection
+                                Button {
+                                    pickPrivateGameQuiz(quiz)
+                                } label: {
+                                    PlayQuizRow(quiz: quiz)
+                                }
+                                .buttonStyle(.plain)
+                            } else {
+                                NavigationLink {
+                                    QuizPreviewView(quiz: quiz, mode: mode)
+                                } label: {
+                                    PlayQuizRow(quiz: quiz)
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                     .padding(.horizontal, 25)
