@@ -2,14 +2,10 @@
 //  TournamentService.swift
 //  Outsmart
 //
-//  Every Firestore read/write the Tournaments feature needs:
-//  tournaments list, registration, the shared scheduled lobby, results and rewards.
-//
 
 import Foundation
 import FirebaseFirestore
 
-// Errors a tournament can show to the player
 nonisolated enum TournamentError: LocalizedError {
     case comingSoon
     case lobbyNotOpenYet(Date)
@@ -38,25 +34,18 @@ class TournamentService {
     private let db = Firestore.firestore()
     private let playService = PlayService()
 
-    // Firestore collection names
     private let tournamentsCollection = "tournaments"
     private let participantsCollection = "participants"
     private let resultsCollection = "results"
     private let lobbiesCollection = "lobbies"
     private let playersCollection = "players"
 
-    // Tournament lobbies have no real host; this keeps PlayService from closing the
-    // lobby for everyone when the first player leaves (that only happens to private hosts)
     static let lobbyHostID = "tournament"
 
     private var tournaments: CollectionReference {
         db.collection(tournamentsCollection)
     }
 
-
-    // MARK: - Tournaments List
-
-    // ⭐️ Live list of every active tournament that hasn't ended yet, soonest first
     func listenToTournaments(onChange: @escaping ([Tournament]) -> Void) -> ListenerRegistration {
         tournaments.addSnapshotListener { snapshot, error in
             if let error {
@@ -70,7 +59,6 @@ class TournamentService {
                         tournament.id = document.documentID
                         return tournament
                     } catch {
-                        // Shows in the Xcode console which tournament is missing a required field
                         print("❌ TournamentService – tournament \(document.documentID) could not be read: \(error)")
                         return nil
                     }
@@ -81,25 +69,13 @@ class TournamentService {
             onChange(list)
         }
     }
-    /*
-     HOW IT WORKS:
-     The listener keeps the Tournaments page live: when an admin adds, edits or hides a
-     tournament in Firestore, the cards update without reopening the screen. Only
-     `title`, `quizID`, `registrationOpensAt` and `startsAt` are required; every other
-     field has a default (see Tournament.init(from:)). The document ID is used as the
-     tournament ID, so it doesn't need an "id" field.
-     */
 
-    // The tournament's quiz with the tournament timer applied (e.g. 10 seconds per question)
     func fetchQuiz(for tournament: Tournament) async throws -> AdminQuizItem {
         var quiz = try await playService.fetchQuiz(id: tournament.quizID)
         quiz.timerEnabled = true
         quiz.timerValue = max(1, tournament.secondsPerQuestion)
         return quiz
     }
-
-
-    // MARK: - Registration
 
     private func participantReference(tournamentID: String, playerID: String) -> DocumentReference {
         tournaments.document(tournamentID).collection(participantsCollection).document(playerID)
@@ -111,7 +87,6 @@ class TournamentService {
             .exists
     }
 
-    // ⭐️ "Participate": saves the player under tournaments/{id}/participants/{uid}
     func register(tournament: Tournament, player: MatchPlayer) async throws {
         guard tournament.status() == .open else {
             throw tournament.status() == .comingSoon ? TournamentError.comingSoon : TournamentError.alreadyStarted
@@ -132,7 +107,6 @@ class TournamentService {
         try await participantReference(tournamentID: tournamentID, playerID: playerID).delete()
     }
 
-    // How many players have registered (Firestore count query, no documents downloaded)
     func participantCount(tournamentID: String) async throws -> Int {
         let snapshot = try await tournaments.document(tournamentID)
             .collection(participantsCollection)
@@ -141,10 +115,6 @@ class TournamentService {
         return snapshot.count.intValue
     }
 
-
-    // MARK: - Scheduled Lobby
-
-    // ⭐️ Joins the tournament's shared lobby, creating it if this player is the first one in
     func joinLobby(tournament: Tournament, quiz: AdminQuizItem, player: MatchPlayer) async throws -> MatchLobby {
         let now = Date()
         guard now < tournament.startsAt else { throw TournamentError.alreadyStarted }
@@ -158,12 +128,12 @@ class TournamentService {
             quizTitle: quiz.title,
             category: tournament.category.isEmpty ? quiz.category : tournament.category,
             hostID: Self.lobbyHostID,
-            isPrivate: true,                         // hidden from Play Now / Random matchmaking
+            isPrivate: true,
             joinCode: nil,
             minPlayers: max(1, tournament.minPlayers),
             maxPlayers: max(2, tournament.maxPlayers),
             createdAt: now,
-            matchmakingEndsAt: tournament.startsAt,  // the lobby "timer" is the tournament start
+            matchmakingEndsAt: tournament.startsAt,
             players: [player.id: player],
             tournamentID: tournament.id
         )
@@ -175,7 +145,6 @@ class TournamentService {
             do {
                 let snapshot = try transaction.getDocument(reference)
 
-                // First player in → create the lobby
                 guard snapshot.exists else {
                     transaction.setData(lobbyData, forDocument: reference)
                     return newLobby
@@ -183,7 +152,6 @@ class TournamentService {
 
                 var lobby = try snapshot.data(as: MatchLobby.self)
 
-                // Already inside (e.g. came back to the screen) → nothing to change
                 if lobby.players[player.id] != nil { return lobby }
 
                 guard lobby.status == .waiting else { throw TournamentError.alreadyStarted }
@@ -201,27 +169,10 @@ class TournamentService {
         guard let lobby = result as? MatchLobby else { throw TournamentError.alreadyStarted }
         return lobby
     }
-    /*
-     HOW IT WORKS:
-     1. Every tournament has ONE lobby with a fixed ID: lobbies/tournament_{tournamentID}.
-        A fixed ID means there is no "who creates it?" race: the transaction creates it
-        if it doesn't exist, or adds the player under `players.{uid}` if it does.
-     2. The lobby is marked private (so Play Now / Random never put strangers in it) and
-        carries `tournamentID`, so PlayService only starts it with `minPlayers`.
-     3. The lobby can only be joined inside the window [lobbyOpensAt, startsAt).
-        After the start, `status` is "inProgress" and late players are turned away.
-     */
 
-    // ⭐️ Called by every phone in the lobby when the start time arrives
     func startLobby(tournament: Tournament) async throws -> Bool {
         try await playService.startLobby(id: tournament.lobbyID)
     }
-    /*
-     HOW IT WORKS:
-     PlayService.startLobby runs a transaction, so even if 50 phones call it at the same
-     second only the first one flips the status to "inProgress"; the rest just see it
-     already started. It returns false when fewer than `minPlayers` joined.
-     */
 
     func leaveLobby(tournament: Tournament, playerID: String) async throws {
         try await playService.leaveLobby(id: tournament.lobbyID, playerID: playerID)
@@ -231,10 +182,6 @@ class TournamentService {
         playService.listenToLobby(id: tournament.lobbyID, onChange: onChange)
     }
 
-
-    // MARK: - Results & Rewards
-
-    // ⭐️ Saves the player's final result and gives them the tournament rewards if they earned them
     func saveResult(tournament: Tournament, result: TournamentResult) async throws {
         let batch = db.batch()
 
@@ -257,15 +204,7 @@ class TournamentService {
 
         try await batch.commit()
     }
-    /*
-     HOW IT WORKS:
-     One batch writes both documents, so the result and the reward are saved together:
-     - tournaments/{id}/results/{uid} → used for a tournament leaderboard.
-     - players/{uid}.achievements / unlockedProfileImages → `arrayUnion` only adds the
-       badge/picture if the player doesn't already have it.
-     */
 
-    // Final standings of a tournament, highest score first
     func fetchResults(tournamentID: String, limit: Int = 50) async throws -> [TournamentResult] {
         let snapshot = try await tournaments.document(tournamentID)
             .collection(resultsCollection)

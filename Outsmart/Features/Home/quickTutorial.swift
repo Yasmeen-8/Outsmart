@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-/// A short, swipeable 5-page tutorial opened from the "?" button on the home page.
+// Tutorial opened from the "?" button on the home page
 struct QuickTutorial: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
     @Environment(\.dismiss) private var dismiss
@@ -30,7 +30,7 @@ struct QuickTutorial: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Skip button (hidden on the last page, which has "Get started" instead)
+                // Skip button
                 HStack {
                     Spacer()
                     Button("Skip") {
@@ -57,7 +57,7 @@ struct QuickTutorial: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
 
-                // Bottom area: page dots, or "Get started" on the last page
+                // Page dots / Get started button
                 ZStack {
                     if isLastPage {
                         Button("Get started") {
@@ -80,8 +80,6 @@ struct QuickTutorial: View {
             }
         }
     }
-
-    // MARK: - Pages
 
     private var welcomePage: some View {
         TutorialPage(
@@ -111,7 +109,6 @@ struct QuickTutorial: View {
             title: "Play & Learn!",
             description: "Test yourself in any of the different categories and challenges that we offer."
         ) {
-            // Staggered layout of category tiles
             HStack(alignment: .center, spacing: 24) {
                 TutorialTile(emoji: "📐", label: "Mathematics", size: 115)
                     .offset(y: -10)
@@ -151,8 +148,6 @@ struct QuickTutorial: View {
             .clipShape(RoundedRectangle(cornerRadius: 24))
     }
 
-    // MARK: - Page Indicator
-
     private var pageIndicator: some View {
         HStack(spacing: 10) {
             ForEach(0..<pageCount, id: \.self) { index in
@@ -169,9 +164,6 @@ struct QuickTutorial: View {
     }
 }
 
-// MARK: - Tutorial Page Layout
-
-/// Shared layout for each tutorial page: title, illustration, then description.
 private struct TutorialPage<Illustration: View>: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
 
@@ -211,9 +203,6 @@ private struct TutorialPage<Illustration: View>: View {
     }
 }
 
-// MARK: - Tutorial Tile
-
-/// A faded, non-interactive preview of a home/category button.
 private struct TutorialTile: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
 

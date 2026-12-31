@@ -2,8 +2,6 @@
 //  QuizPreviewView.swift
 //  Outsmart
 //
-//  Shows a quiz's details before playing, with the "Play Now" / "Play Solo" button.
-//
 
 import SwiftUI
 
@@ -32,7 +30,6 @@ struct QuizPreviewView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 25)
 
-                // Quiz details
                 VStack(alignment: .leading, spacing: 28) {
                     QuizDetailRow(icon: "square.grid.2x2.fill", text: quiz.category)
 
@@ -50,7 +47,6 @@ struct QuizPreviewView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 40)
 
-                // ⭐️ Starts the game: GameSessionView handles loading/matchmaking/solo
                 NavigationLink {
                     GameSessionView(mode: mode, quiz: quiz)
                 } label: {
@@ -70,20 +66,8 @@ struct QuizPreviewView: View {
         }
         .navigationBarBackButtonHidden(true)
     }
-    /*
-     HOW IT WORKS:
-     All details come from the AdminQuizItem already loaded by the quiz list, so this
-     screen needs no extra Firestore read. Tapping the button pushes GameSessionView
-     with the chosen mode:
-     - Play Now  → "Starting Quiz..." while it matchmakes with other players.
-     - Play Solo → "Starting Quiz..." briefly, then the first question.
-     */
 }
 
-
-// MARK: - Detail Row
-
-// Icon + text row in the preview
 struct QuizDetailRow: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
 
