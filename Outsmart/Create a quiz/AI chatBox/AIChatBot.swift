@@ -461,9 +461,12 @@ struct AIChatBot: View { //   Start of stack
             generatedQuestions = questions
             showGeneratedQuestions = true
             
+            // Display a message based on the generated question count
             messages.append(
                 AIChatMessage(
-                    text: "Here's your generated question! You can add it to your quiz below.",
+                    text: questions.count == 1
+                    ? "Here's your generated question! You can add it to your quiz below."
+                    : "I've generated \(questions.count) questions for you! Review them below.",
                     isUser: false
                 )
             )

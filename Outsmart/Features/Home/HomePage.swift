@@ -26,6 +26,9 @@ struct HomePage: View {
     @State private var showPrivateGame = false
     
     @State private var showCreateQuiz = false
+    
+    @State private var showMyQuizzes = false
+    @State private var openMyQuizzesAfterSave = false
 
     // Which play flow is open (nil = none). Setting it presents PlayFlowView.
     @State private var playMode: PlayMode?
@@ -151,25 +154,32 @@ struct HomePage: View {
             .padding(.top, 20)
             .frame(maxHeight: .infinity, alignment: .top)
         }
-        .tint(theme.text)
+               .tint(theme.text)
         .task(id: auth.player?.id) {
             await streakViewModel.loadStreak(userID: auth.player?.id)
         }
-        .fullScreenCover(isPresented: $showCreateQuiz) {
-            CreatingAQuiz()
+        .fullScreenCover(isPresented: $showCreateQuiz, onDismiss: {
+            if openMyQuizzesAfterSave {
+                openMyQuizzesAfterSave = false
+                showMyQuizzes = true
+            }
+        }) {
+            CreatingAQuiz(onSaved: {
+                openMyQuizzesAfterSave = true
+            })
         }
-       .fullScreenCover(isPresented: $showPrivateGame) {
-    PrivateGameView()
-}
-        // ⭐️ Play Now / Play Solo / Join a random Game all open the same play flow
+        .fullScreenCover(isPresented: $showMyQuizzes) {
+            MyQuizzesView()
+        }
+        .fullScreenCover(isPresented: $showPrivateGame) {
+            PrivateGameView()
+        }
         .fullScreenCover(item: $playMode) { mode in
             PlayFlowView(mode: mode)
         }
     }
 }
-
 // MARK: - Play Button Style
-
 struct PlayButtonStyle: ButtonStyle {
     @Environment(ThemeViewModel.self) private var themeViewModel
 
