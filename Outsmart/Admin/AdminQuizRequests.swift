@@ -43,6 +43,13 @@ struct AdminQuizRequests: View {
     @State private var isReviewing = false
 
     @State private var activeAlert: QuizRequestAlert?
+    
+    @State private var targetRequestID: String?
+    
+    // Allows opening a specific quiz request from a notification
+    init(targetRequestID: String? = nil) {
+        _targetRequestID = State(initialValue: targetRequestID)
+    }
 
 
     //  Functions
@@ -59,6 +66,15 @@ struct AdminQuizRequests: View {
 
         do {
             requests = try await QuizService().getPendingRequests()
+            
+            if let targetRequestID {
+                self.targetRequestID = nil
+                if let request = requests.first(where: { $0.id == targetRequestID }) {
+                    viewQuiz(request: request)
+                } else {
+                    activeAlert = .message("Unavailable", "This quiz request has already been reviewed or is no longer available.")
+                }
+            }
 
         } catch {
             activeAlert = .message(

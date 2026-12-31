@@ -18,6 +18,7 @@ struct PublicProfile: Identifiable, Codable {
     var level: Int
     var isPrivate: Bool
     var points: Int?
+    var achievements: [String]?
     
     init(player: Player) {
         self.id = player.id
@@ -29,5 +30,6 @@ struct PublicProfile: Identifiable, Codable {
         self.level = player.level
         self.isPrivate = player.isPrivate
         self.points = player.points
+        self.achievements = player.achievements
     }
 }

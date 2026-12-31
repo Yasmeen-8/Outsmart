@@ -57,6 +57,8 @@ struct NotificationRow: View {
             return "bubble.left.fill"
         case .friendRequestAccepted:
             return "person.fill.checkmark"
+        case .categorySuggestion:
+            return "lightbulb.fill"
         }
     }
 

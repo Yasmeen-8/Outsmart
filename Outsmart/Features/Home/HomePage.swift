@@ -9,6 +9,9 @@ import SwiftUI
 
 struct HomePage: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
+    
+    @Environment(AuthViewModel.self) private var auth
+    @State private var streakViewModel = StreakViewModel()
 
     private var theme: AppTheme {
         themeViewModel.selectedTheme
@@ -31,7 +34,7 @@ struct HomePage: View {
         ZStack {
             theme.background
                 .ignoresSafeArea()
-
+            
             VStack {
                 Image(systemName: "questionmark.circle")
                     .resizable()
@@ -48,11 +51,13 @@ struct HomePage: View {
                     .foregroundStyle(theme.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 30)
-            }
-            .padding(.top, 20)
-            .frame(maxHeight: .infinity, alignment: .top)
+                
+                // Zahraa - playing streak
+                StreakCard(streak: streakViewModel.streak)
+                    .padding(.horizontal, 25)
+                    .padding(.top, 10)
 
-            LazyVGrid(columns: columns, spacing: 16) {
+                LazyVGrid(columns: columns, spacing: 16) {
                 // PLAY NOW
                 Button {
                     // Category → quiz → preview → matchmaking with other players
@@ -140,10 +145,16 @@ struct HomePage: View {
                 }
                 .buttonStyle(PlayButtonStyle(backgroundColor: theme.gameButtonRed))
             }
-            .padding()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding()
+                .frame(maxWidth: .infinity)
+            }
+            .padding(.top, 20)
+            .frame(maxHeight: .infinity, alignment: .top)
         }
         .tint(theme.text)
+        .task(id: auth.player?.id) {
+            await streakViewModel.loadStreak(userID: auth.player?.id)
+        }
         .fullScreenCover(isPresented: $showCreateQuiz) {
             CreatingAQuiz()
         }

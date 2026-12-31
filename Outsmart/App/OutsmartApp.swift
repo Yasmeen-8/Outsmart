@@ -117,7 +117,7 @@ struct OutsmartApp: App {
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
-            .animation(.easeInOut(duration: 0.25), value: notificationViewModel.activeBanner?.id)            .animation(.easeInOut(duration: 0.25), value: notificationViewModel.activeBanner?.id)
+            .animation(.easeInOut(duration: 0.25), value: notificationViewModel.activeBanner?.id)
             .modifier(SystemAppearanceModifier(themeViewModel: themeViewModel))
             .preferredColorScheme(themeViewModel.appearancePreference.colorScheme)
             .task {
@@ -127,9 +127,10 @@ struct OutsmartApp: App {
                     await auth.restoreSession()
                 }
             }
-            .task(id: auth.userID) {
-                if let userID = auth.userID {
-                    notificationViewModel.startListening(userID: userID)
+            .task(id: auth.player?.id ?? auth.admin?.id) {
+                if let userID = auth.userID, auth.player != nil || auth.admin != nil {
+                    notificationViewModel.startListening(userID: userID, usesPlayerPreferences: auth.admin == nil)
+
                     await notificationViewModel.requestNotificationPermission()
                 } else {
                     notificationViewModel.stopListening()

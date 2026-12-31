@@ -16,7 +16,7 @@ struct AdminReports: View {
     @State private var reports: [SupportReport] = []
     @State private var feedback: [AppFeedback] = []
 
-    @State private var showReports = true
+    @State private var showReports: Bool
 
     @State private var selectedReport: SupportReport?
 
@@ -25,6 +25,11 @@ struct AdminReports: View {
 
     var previewOnly = false
 
+    // Sets the initial tab when opening the reports and feedback page
+    init(previewOnly: Bool = false, opensFeedback: Bool = false) {
+        self.previewOnly = previewOnly
+        _showReports = State(initialValue: !opensFeedback)
+    }
 
     //  Functions
 
