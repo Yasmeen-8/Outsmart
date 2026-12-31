@@ -315,25 +315,62 @@ class PlayService {
 
     // Moves a waiting lobby to "inProgress" (called at the end of matchmaking or by a private host).
     // Returns true when the lobby is in progress after the call.
+    // Starts a multiplayer quiz and records it in the statistics
     @discardableResult
     func startLobby(id: String) async throws -> Bool {
+
         let reference = lobbies.document(id)
 
-        let result = try await db.runTransaction { @Sendable transaction, errorPointer -> Any? in
+        // Permanent record of the hosted quiz
+        let hostedReference = db.collection("hostedQuizzes")
+            .document(id)
+
+        let result = try await db.runTransaction {
+            @Sendable transaction, errorPointer -> Any? in
+
             do {
-                let lobby = try transaction.getDocument(reference).data(as: MatchLobby.self)
 
-                // Another phone already started it
-                if lobby.status == .inProgress { return true }
+                let lobby = try transaction
+                    .getDocument(reference)
+                    .data(as: MatchLobby.self)
 
-                // Only waiting lobbies can start, and public lobbies need the minimum number of players
-                let enoughPlayers = lobby.isPrivate || lobby.players.count >= lobby.minPlayers
-                guard lobby.status == .waiting, enoughPlayers else { return false }
+                // Prevents starting and counting the same game twice
+                if lobby.status == .inProgress {
+                    return true
+                }
 
-                transaction.updateData(["status": LobbyStatus.inProgress.rawValue], forDocument: reference)
+                // Checks whether enough players have joined
+                let enoughPlayers =
+                    lobby.isPrivate ||
+                    lobby.players.count >= lobby.minPlayers
+
+                guard lobby.status == .waiting,
+                      enoughPlayers else {
+                    return false
+                }
+
+                // Starts the multiplayer game
+                transaction.updateData(
+                    ["status": LobbyStatus.inProgress.rawValue],
+                    forDocument: reference
+                )
+
+                // Records the hosted quiz permanently
+                transaction.setData(
+                    [
+                        "hostID": lobby.hostID,
+                        "quizID": lobby.quizID,
+                        "startedAt": FieldValue.serverTimestamp()
+                    ],
+                    forDocument: hostedReference
+                )
+
                 return true
+
             } catch {
+
                 errorPointer?.pointee = error as NSError
+
                 return nil
             }
         }
