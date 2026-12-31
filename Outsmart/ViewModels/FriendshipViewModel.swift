@@ -189,9 +189,6 @@ class FriendshipViewModel {
 
                     case .success(let friendIDs):
 
-                        // Update the logged-in player's friend IDs
-                        auth.player?.friends = friendIDs
-
                         // Cancel the previous friends update
                         self.friendsUpdateTask?.cancel()
 
@@ -204,6 +201,14 @@ class FriendshipViewModel {
                                     friendIDs: friendIDs,
                                     userID: userID
                                 )
+
+                                guard !Task.isCancelled,
+                                      self.listeningUserID == userID,
+                                      auth.player?.id == userID else {
+                                    return
+                                }
+
+                                self.syncFriends(auth: auth)
 
                             } catch {
 
@@ -310,6 +315,7 @@ class FriendshipViewModel {
 
         // Create a new friends array
         var updatedFriends: [PublicProfile] = []
+        var missingIDs: [String] = []
 
         for friendID in friendIDs {
 
@@ -325,18 +331,17 @@ class FriendshipViewModel {
 
                 updatedFriends.append(existingFriend)
 
-            // Reuse a previously retrieved request profile
-            } else if let cachedProfile = requestProfiles[friendID] {
-
-                updatedFriends.append(cachedProfile)
-
             // Retrieve the profile from Firebase
             } else {
 
-                let profile = try await friendshipService
-                    .getPublicProfile(userID: friendID)
-
-                updatedFriends.append(profile)
+                switch await friendshipService.lookUpFriend(friendID: friendID) {
+                case .active(let profile):
+                    updatedFriends.append(profile)
+                case .hidden:
+                    continue
+                case .missing:
+                    missingIDs.append(friendID)
+                }
             }
         }
 
@@ -348,6 +353,8 @@ class FriendshipViewModel {
 
         // Replace the old friends list
         friends = updatedFriends
+
+        await friendshipService.removeMissingFriends(userID: userID, missingIDs: missingIDs)
     }
 
 

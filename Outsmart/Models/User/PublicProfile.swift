@@ -19,7 +19,16 @@ struct PublicProfile: Identifiable, Codable {
     var isPrivate: Bool
     var points: Int?
     var achievements: [String]?
-    
+
+    var isBanned: Bool?
+    var bannedUntil: Date?
+
+    func isBanActive(at date: Date = Date()) -> Bool {
+        guard isBanned == true else { return false }
+        guard let bannedUntil else { return true }
+        return bannedUntil > date
+    }
+
     init(player: Player) {
         self.id = player.id
         self.username = player.username
@@ -31,5 +40,7 @@ struct PublicProfile: Identifiable, Codable {
         self.isPrivate = player.isPrivate
         self.points = player.points
         self.achievements = player.achievements
+        self.isBanned = player.isBanned
+        self.bannedUntil = player.bannedUntil
     }
 }

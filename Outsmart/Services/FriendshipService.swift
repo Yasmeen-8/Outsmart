@@ -305,20 +305,63 @@ class FriendshipService {
         let friendIDs = try await getFriendIDs(userID: userID)
 
         var friends: [PublicProfile] = []
+        var missingIDs: [String] = []
 
         for friendID in friendIDs {
-            let document = try await db.collection("publicProfiles").document(friendID).getDocument()
-
-            // Skip friends whose public profile is missing or can't be decoded,
-            // so one bad document doesn't break the whole friends list / leaderboard.
-            guard document.exists, let profile = try? document.data(as: PublicProfile.self) else {
+            switch await lookUpFriend(friendID: friendID) {
+            case .active(let profile):
+                friends.append(profile)
+            case .hidden:
                 continue
+            case .missing:
+                missingIDs.append(friendID)
             }
-
-            friends.append(profile)
         }
 
+        await removeMissingFriends(userID: userID, missingIDs: missingIDs)
+
         return friends
+    }
+
+    enum FriendLookup {
+        case active(PublicProfile)
+        case hidden
+        case missing
+    }
+
+    // Check a friend's account
+    func lookUpFriend(friendID: String) async -> FriendLookup {
+        if let playerDocument = try? await db.collection("players").document(friendID).getDocument() {
+            guard playerDocument.exists else { return .missing }
+
+            if let player = try? playerDocument.data(as: Player.self), player.isBanActive() {
+                return .hidden
+            }
+        }
+
+        guard let document = try? await db.collection("publicProfiles").document(friendID).getDocument() else {
+            return .hidden
+        }
+
+        // Skip friends whose public profile is missing or can't be decoded,
+        // so one bad document doesn't break the whole friends list / leaderboard.
+        guard document.exists else { return .missing }
+        guard let profile = try? document.data(as: PublicProfile.self) else { return .hidden }
+
+        return profile.isBanActive() ? .hidden : .active(profile)
+    }
+
+    // Remove deleted friends
+    func removeMissingFriends(userID: String, missingIDs: [String]) async {
+        guard !missingIDs.isEmpty else { return }
+
+        do {
+            try await db.collection("players").document(userID).updateData([
+                "friends": FieldValue.arrayRemove(missingIDs)
+            ])
+        } catch {
+            print("Missing friends could not be removed: \(error)")
+        }
     }
     
     // Search for players by username

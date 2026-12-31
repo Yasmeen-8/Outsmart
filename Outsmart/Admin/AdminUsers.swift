@@ -74,12 +74,44 @@ class AdminUserService {
         try await db.collection(playersCollection)
             .document(userID)
             .updateData(data)
+
+        // Update the public profile ban
+        var publicData: [String: Any] = ["isBanned": data["isBanned"] ?? false]
+        publicData["bannedUntil"] = data["bannedUntil"] ?? FieldValue.delete()
+
+        do {
+            try await db.collection("publicProfiles")
+                .document(userID)
+                .setData(publicData, merge: true)
+        } catch {
+            print("Public profile ban could not be updated: \(error)")
+        }
     }
-    
-    
-    // Delete a player's document from the players collection
+
+
+    // Remove friends
+    func removeFriends(userID: String, friendIDs: [String]) async throws {
+        try await db.collection(playersCollection).document(userID).updateData([
+            "friends": FieldValue.arrayRemove(friendIDs)
+        ])
+    }
+
+    // Delete a player
     func deletePlayer(userID: String) async throws {
-        try await db.collection(playersCollection).document(userID).delete()
+        let friendsOf = try await db.collection(playersCollection)
+            .whereField("friends", arrayContains: userID)
+            .getDocuments()
+
+        let batch = db.batch()
+
+        for document in friendsOf.documents {
+            batch.updateData(["friends": FieldValue.arrayRemove([userID])], forDocument: document.reference)
+        }
+
+        batch.deleteDocument(db.collection("publicProfiles").document(userID))
+        batch.deleteDocument(db.collection(playersCollection).document(userID))
+
+        try await batch.commit()
     }
 
     // Builds a Player from a Firestore document, falling back to defaults for missing fields
@@ -141,6 +173,14 @@ class AdminUsersViewModel {
         return players.first { $0.id == id }
     }
 
+    // Count active friends
+    func activeFriendCount(for player: Player, at date: Date = Date()) -> Int {
+        return player.friends.filter { friendID in
+            guard let friend = self.player(withID: friendID) else { return false }
+            return !friend.isBanActive(at: date)
+        }.count
+    }
+
     func startListening() {
         guard playersListener == nil else { return }
 
@@ -187,6 +227,20 @@ class AdminUsersViewModel {
             banErrorMessage = error.localizedDescription
 
             print("Ban update failed: \(error)")
+        }
+    }
+
+    // Remove deleted friends
+    func removeMissingFriends(of playerID: String) async {
+        guard !players.isEmpty, let player = player(withID: playerID) else { return }
+
+        let missingIDs = player.friends.filter { self.player(withID: $0) == nil }
+        guard !missingIDs.isEmpty else { return }
+
+        do {
+            try await userService.removeFriends(userID: playerID, friendIDs: missingIDs)
+        } catch {
+            print("Missing friends could not be removed: \(error)")
         }
     }
 
@@ -453,6 +507,8 @@ struct AdminUserProfileView: View {
 
     @State private var showBanConfirmation = false
 
+    @State private var progress: PlayerProgress?
+
     private var theme: AppTheme {
         return themeViewModel.selectedTheme
     }
@@ -462,7 +518,8 @@ struct AdminUserProfileView: View {
             theme.background
                 .ignoresSafeArea()
 
-            if let player = viewModel.player(withID: playerID) {
+            if let storedPlayer = viewModel.player(withID: playerID) {
+                let player = withProgress(storedPlayer)
                 ScrollView {
                     profileContent(for: player)
                         .frame(maxWidth: 450)
@@ -522,6 +579,39 @@ struct AdminUserProfileView: View {
                 AdminBackButton { dismiss() }
             }
         }
+        .task(id: playerID) {
+            await syncProgress()
+        }
+        .task(id: viewModel.players.count) {
+            await viewModel.removeMissingFriends(of: playerID)
+        }
+    }
+
+    private func withProgress(_ player: Player) -> Player {
+        guard let progress else { return player }
+
+        var updated = player
+        updated.points = progress.points
+        updated.level = progress.level
+        updated.xp = progress.xp
+        return updated
+    }
+
+    // Sync points from game history
+    private func syncProgress() async {
+        let historyService = HistoryService()
+
+        do {
+            let calculated = try await historyService.calculateProgress(userID: playerID)
+            progress = calculated
+
+            if let stored = viewModel.player(withID: playerID),
+               stored.points != calculated.points || stored.level != calculated.level || stored.xp != calculated.xp {
+                try await historyService.saveProgress(calculated, userID: playerID)
+            }
+        } catch {
+            print("Player progress could not be synced: \(error)")
+        }
     }
 
     private func profileContent(for player: Player) -> some View {
@@ -576,36 +666,40 @@ struct AdminUserProfileView: View {
 
                     Spacer()
 
-                    Text("\(player.xp)/100 XP")
+                    Text("\(player.xp)/\(PlayerProgress.xpPerLevel) XP")
                 }
                 .font(.system(size: 17))
                 .fontWeight(.semibold)
                 .foregroundStyle(theme.bodyText)
 
-                ProgressView(value: Double(min(max(player.xp, 0), 100)), total: 100)
-                    .tint(AppColors.lightBlue)
-                    .scaleEffect(x: 1, y: 2)
-            }
+                ProgressView(
+                    value: Double(min(max(player.xp, 0), PlayerProgress.xpPerLevel)),
+                    total: Double(PlayerProgress.xpPerLevel)
+                )
+                .tint(AppColors.lightBlue)
+                .scaleEffect(x: 1, y: 2)
 
-            // Badges (same placeholders as the player's ProfileView)
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Badges")
-                    .font(.system(size: 25))
-                    .fontWeight(.bold)
-                    .foregroundStyle(theme.text)
+                HStack(spacing: 6) {
+                    Image(systemName: "star.fill")
+                        .foregroundStyle(AppColors.lightRed)
 
-                HStack(spacing: 30) {
-                    Image(systemName: "medal.fill")
-                    Image(systemName: "medal.fill")
-                    Image(systemName: "medal.fill")
+                    Text("Total Points")
+
+                    Spacer()
+
+                    Text("\(player.points) pts")
+                        .fontWeight(.bold)
                 }
-                .font(.system(size: 40))
-                .foregroundStyle(theme.secondaryText)
-                .frame(maxWidth: .infinity)
-                .padding(18)
-                .background(theme == .light ? Color.white.opacity(0.5) : theme.surface)
-                .cornerRadius(15)
+                .font(.system(size: 17))
+                .foregroundStyle(theme.bodyText)
+                .padding(.top, 4)
             }
+
+            // Account
+            accountDetails(for: player)
+
+            // Badges
+            badgesSection(for: player)
 
             // Quizzes
             VStack(spacing: 5) {
@@ -621,6 +715,90 @@ struct AdminUserProfileView: View {
                 Divider()
             }
             .padding(.top, 10)
+        }
+    }
+
+    private func accountDetails(for player: Player) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Account")
+                .font(.system(size: 25))
+                .fontWeight(.bold)
+                .foregroundStyle(theme.text)
+
+            VStack(spacing: 12) {
+                detailRow(icon: "envelope.fill", title: "Email", value: player.email.isEmpty ? "Not set" : player.email)
+                detailRow(icon: player.isPrivate ? "lock.fill" : "lock.open.fill", title: "Account", value: player.isPrivate ? "Private" : "Public")
+
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    VStack(spacing: 12) {
+                        detailRow(icon: "person.2.fill", title: "Friends", value: "\(viewModel.activeFriendCount(for: player, at: context.date))")
+                        detailRow(icon: "nosign", title: "Status", value: banStatus(for: player, at: context.date))
+                    }
+                }
+            }
+            .padding(18)
+            .background(theme == .light ? Color.white.opacity(0.5) : theme.surface)
+            .cornerRadius(15)
+        }
+        .padding(.top, 10)
+    }
+
+    private func detailRow(icon: String, title: String, value: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .frame(width: 24)
+                .foregroundStyle(theme.secondaryText)
+
+            Text(title)
+                .fontWeight(.semibold)
+
+            Spacer(minLength: 10)
+
+            Text(value)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .font(.system(size: 16))
+        .foregroundStyle(theme.bodyText)
+    }
+
+    private func banStatus(for player: Player, at date: Date) -> String {
+        guard player.isBanActive(at: date) else { return "Active" }
+
+        if let bannedUntil = player.bannedUntil {
+            return "Banned until \(bannedUntil.formatted(date: .abbreviated, time: .shortened))"
+        }
+        return "Banned"
+    }
+
+    @ViewBuilder
+    private func badgesSection(for player: Player) -> some View {
+        let badges = Achievement.all.filter { player.achievements.contains($0.id) }
+
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Badges")
+                .font(.system(size: 25))
+                .fontWeight(.bold)
+                .foregroundStyle(theme.text)
+
+            if badges.isEmpty {
+                Text("No badges unlocked yet.")
+                    .font(.system(size: 16))
+                    .foregroundStyle(theme.secondaryText)
+                    .frame(maxWidth: .infinity)
+                    .padding(18)
+                    .background(theme == .light ? Color.white.opacity(0.5) : theme.surface)
+                    .cornerRadius(15)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(badges) { achievement in
+                            AchievementBadge(achievement: achievement)
+                        }
+                    }
+                    .padding(.vertical, 5)
+                }
+            }
         }
     }
 }
