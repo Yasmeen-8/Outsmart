@@ -247,7 +247,7 @@ class PlayerQuizService {
         )
         .document(quiz.id)
 
-        // Submits the quiz and removes the saved draft together
+        // Submits the quiz 
         let batch = db.batch()
 
         batch.setData(
@@ -257,6 +257,7 @@ class PlayerQuizService {
 
         batch.deleteDocument(savedQuizRef)
 
-        try await batch.commit()
+        // Sends the quiz for approval without deleting the saved copy
+        try await requestRef.setData(data)
     }
 }
