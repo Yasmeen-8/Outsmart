@@ -169,13 +169,7 @@ struct HomePage: View {
         .fullScreenCover(isPresented: $showMyQuizzes) {
             MyQuizzesView()
         }
-<<<<<<< HEAD
-        // ⭐️ Play Now / Play Solo / Private Game / Join a random Game all open the same play flow
-=======
-        .fullScreenCover(isPresented: $showPrivateGame) {
-            PrivateGameView()
-        }
->>>>>>> main
+        
         .fullScreenCover(item: $playMode) { mode in
             PlayFlowView(mode: mode)
         }
