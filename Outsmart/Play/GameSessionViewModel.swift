@@ -60,6 +60,7 @@ final class GameSessionViewModel {
     private(set) var finalStandings: [MatchPlayer] = []
     private(set) var soloLeaderboard: [SoloScore] = []
     private(set) var isLoadingLeaderboard = false
+    private(set) var earnedTournamentReward = false
 
 
     // MARK: - Private State
@@ -69,6 +70,7 @@ final class GameSessionViewModel {
     @ObservationIgnored private weak var auth: AuthViewModel?
     @ObservationIgnored private var me: MatchPlayer?
     @ObservationIgnored private var presetLobby: MatchLobby?
+    @ObservationIgnored private(set) var tournament: Tournament?
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var questionStartedAt = Date()
 
@@ -131,6 +133,21 @@ final class GameSessionViewModel {
      runs exactly like a public multiplayer game.
      */
 
+    // ⭐️ TOURNAMENT HOOK: play inside a tournament's scheduled lobby (already started)
+    init(tournament: Tournament, lobby: MatchLobby, quiz: AdminQuizItem) {
+        self.mode = .tournament
+        self.quiz = quiz
+        self.presetLobby = lobby
+        self.tournament = tournament
+    }
+    /*
+     HOW IT WORKS:
+     TournamentsView waits in the lobby until the start time, then shows
+     `GameSessionView(tournament:lobby:quiz:)`. The quiz passed in already has the
+     tournament timer applied. When the game finishes, the result is also saved under
+     tournaments/{id}/results and the rewards are given (see finishGame).
+     */
+
 
     // MARK: - Starting a Game
 
@@ -166,8 +183,8 @@ final class GameSessionViewModel {
                 let lobby = try await service.joinRandomLobby(player: matchPlayer)
                 try await enterLobby(lobby)
 
-            case .privateGame:
-                // Private games always arrive with their lobby (handled above)
+            case .privateGame, .tournament:
+                // Private games and tournaments always arrive with their lobby (handled above)
                 throw PlayError.lobbyNotFound
             }
         } catch {
@@ -364,6 +381,7 @@ final class GameSessionViewModel {
 
                 if remaining == 0 {
                     self.submit(isCorrect: false)
+                    self.autoAdvanceAfterTimeout(from: questionIndex)
                     return
                 }
             }
@@ -374,6 +392,28 @@ final class GameSessionViewModel {
      Uses the quiz's `timerEnabled` and `timerValue` fields from Firestore. The task
      remembers which question it belongs to, so a timer from an old question can never
      submit an answer for a new one. Untimed quizzes simply have no countdown.
+     */
+
+    // Solo: when time runs out, briefly show the result and then move on automatically
+    private func autoAdvanceAfterTimeout(from questionIndex: Int) {
+        // Multiplayer already moves on once everyone has answered (see checkIfRoundIsComplete)
+        guard !isMultiplayer, phase == .playing else { return }
+
+        advanceTask?.cancel()
+        advanceTask = Task { [weak self] in
+            try? await Task.sleep(for: self?.revealDuration ?? .seconds(1.5))
+
+            guard let self, !Task.isCancelled,
+                  self.phase == .playing, self.currentIndex == questionIndex else { return }
+            self.advanceTask = nil
+            await self.goToNextQuestion()
+        }
+    }
+    /*
+     HOW IT WORKS:
+     The timed-out answer counts as wrong (+0 Score), stays on screen for
+     `revealDuration`, then the next question (or the results) appears without the
+     player needing to tap "Next". Tapping "Next" early still works and cancels this.
      */
 
 
@@ -484,6 +524,8 @@ final class GameSessionViewModel {
     // Solo: the "Next" button
     func nextQuestion() async {
         guard hasAnswered, !isMultiplayer else { return }
+        advanceTask?.cancel()
+        advanceTask = nil
         await goToNextQuestion()
     }
 
@@ -515,7 +557,7 @@ final class GameSessionViewModel {
         let record = GameRecord(
             quizTitle: quiz.title,
             category: quiz.category,
-            mode: lobby?.isPrivate == true ? .privateGame : mode.historyMode,
+            mode: historyMode,
             score: score,
             correctAnswers: correctCount,
             totalQuestions: totalQuestions,
@@ -526,6 +568,10 @@ final class GameSessionViewModel {
             try await historyService.saveGame(record, userID: me.id)
         } catch {
             print("❌ History could not be saved: \(error)")
+        }
+
+        if let tournament {
+            await saveTournamentResult(tournament: tournament, me: me)
         }
 
         if let lobby {
@@ -555,7 +601,49 @@ final class GameSessionViewModel {
         AuthViewModel player is updated too so the profile shows the new XP instantly.
      4. A GameRecord is saved with the existing HistoryService.
      5. Solo games save the best score under the quiz and load the top 10.
+     6. Tournaments also save a TournamentResult and hand out the badge / picture.
      */
+
+    private var historyMode: GameMode {
+        if mode == .tournament { return .tournament }
+        return lobby?.isPrivate == true ? .privateGame : mode.historyMode
+    }
+
+    // ⭐️ Tournament: saves the final result and gives the rewards to the top players
+    private func saveTournamentResult(tournament: Tournament, me: MatchPlayer) async {
+        let earned = tournament.earnsReward(placement: placement)
+
+        let result = TournamentResult(
+            id: me.id,
+            username: me.username,
+            profileImage: me.profileImage,
+            score: score,
+            correctAnswers: correctCount,
+            totalQuestions: totalQuestions,
+            placement: placement,
+            playerCount: lobby?.players.count ?? 1,
+            earnedReward: earned
+        )
+
+        do {
+            try await TournamentService().saveResult(tournament: tournament, result: result)
+            earnedTournamentReward = earned
+
+            // Update the logged-in player right away so the profile shows the new rewards
+            if earned {
+                if let badge = tournament.rewardBadgeID, !badge.isEmpty,
+                   auth?.player?.achievements.contains(badge) == false {
+                    auth?.player?.achievements.append(badge)
+                }
+                if let image = tournament.rewardProfileImage, !image.isEmpty,
+                   auth?.player?.unlockedProfileImages.contains(image) == false {
+                    auth?.player?.unlockedProfileImages.append(image)
+                }
+            }
+        } catch {
+            print("❌ Tournament result could not be saved: \(error)")
+        }
+    }
 
 
     // MARK: - Leaving & Cleanup

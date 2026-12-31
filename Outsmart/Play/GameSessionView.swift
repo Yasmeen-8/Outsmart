@@ -25,6 +25,11 @@ struct GameSessionView: View {
         _viewModel = State(initialValue: GameSessionViewModel(privateLobby: privateLobby, quiz: quiz))
     }
 
+    // ⭐️ TOURNAMENT HOOK: play a tournament once its scheduled lobby has started
+    init(tournament: Tournament, lobby: MatchLobby, quiz: AdminQuizItem) {
+        _viewModel = State(initialValue: GameSessionViewModel(tournament: tournament, lobby: lobby, quiz: quiz))
+    }
+
     private var theme: AppTheme {
         themeViewModel.selectedTheme
     }
@@ -94,8 +99,8 @@ struct GameSessionView: View {
         Task {
             await viewModel.leaveGame()
 
-            // Random and private games aren't pushed on a navigation stack, so there's nothing to go back to
-            if viewModel.mode == .random || viewModel.mode == .privateGame {
+            // Random, private and tournament games aren't pushed on a navigation stack, so there's nothing to go back to
+            if viewModel.mode == .random || viewModel.mode == .privateGame || viewModel.mode == .tournament {
                 closePlayFlow()
             } else {
                 dismiss()

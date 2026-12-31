@@ -26,6 +26,7 @@ struct HomePage: View {
     @State private var showCreateQuiz = false
     @State private var showMyQuizzes = false
     @State private var openMyQuizzesAfterSave = false
+    @State private var showTutorial = false
 
     // Which play flow is open (nil = none). Setting it presents PlayFlowView.
     @State private var playMode: PlayMode?
@@ -36,12 +37,17 @@ struct HomePage: View {
                 .ignoresSafeArea()
             
             VStack {
-                Image(systemName: "questionmark.circle")
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(theme.text)
-                    .frame(width: 40, height: 40)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                Button {
+                    showTutorial = true
+                } label: {
+                    Image(systemName: "questionmark.circle")
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(theme.text)
+                        .frame(width: 40, height: 40)
+                }
+                .accessibilityLabel("Quick tutorial")
+                .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.trailing, 30)
                     .padding(.bottom, -20)
 
@@ -120,7 +126,8 @@ struct HomePage: View {
 
                 // TOURNAMENTS
                 Button {
-                    // Take to the Tournaments page
+                    // Tournaments list → details → scheduled lobby → quiz
+                    playMode = .tournament
                 } label: {
                     VStack {
                         Text("🏅")
@@ -168,6 +175,9 @@ struct HomePage: View {
         }
         .fullScreenCover(isPresented: $showMyQuizzes) {
             MyQuizzesView()
+        }
+        .fullScreenCover(isPresented: $showTutorial) {
+            QuickTutorial()
         }
         
         .fullScreenCover(item: $playMode) { mode in

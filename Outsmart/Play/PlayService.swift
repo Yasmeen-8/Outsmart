@@ -339,9 +339,11 @@ class PlayService {
                     return true
                 }
 
-                // Checks whether enough players have joined
+                // Checks whether enough players have joined. A private host can start
+                // whenever they like; public and tournament lobbies need `minPlayers`.
+                let hostDecides = lobby.isPrivate && !lobby.isTournament
                 let enoughPlayers =
-                    lobby.isPrivate ||
+                    hostDecides ||
                     lobby.players.count >= lobby.minPlayers
 
                 guard lobby.status == .waiting,

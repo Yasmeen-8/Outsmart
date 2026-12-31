@@ -16,6 +16,7 @@ enum PlayMode: String, Identifiable {
     case solo         // Pick category → quiz → preview → play alone
     case random       // Skip all pickers → join any open lobby (or a random quiz's lobby)
     case privateGame  // Pick category → quiz → invite friends → private lobby (or join with a code)
+    case tournament   // Tournaments list → details → scheduled shared lobby → live game
 
     var id: String { rawValue }
 
@@ -29,6 +30,7 @@ enum PlayMode: String, Identifiable {
         switch self {
         case .solo: return .solo
         case .privateGame: return .privateGame
+        case .tournament: return .tournament
         case .playNow, .random: return .random
         }
     }
@@ -98,6 +100,9 @@ nonisolated struct MatchLobby: Identifiable, Codable {
     var createdAt: Date = Date()
     var matchmakingEndsAt: Date         // When the 1 minute matchmaking window closes
     var players: [String: MatchPlayer] = [:]   // Keyed by player UID
+    var tournamentID: String? = nil     // Set only for tournament lobbies (tournaments/{id})
+
+    var isTournament: Bool { tournamentID != nil }
 
     // Players sorted from the highest score to the lowest (used by the results page)
     var standings: [MatchPlayer] {

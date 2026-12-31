@@ -30,6 +30,13 @@ struct ResultsPage: View {
 
             summaryCard
 
+            // Tournament reward (badge / limited time profile picture)
+            if viewModel.earnedTournamentReward {
+                Label("Tournament reward unlocked!", systemImage: "gift.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(theme.text)
+            }
+
             // ⭐️ Multiplayer standings or the solo leaderboard
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {

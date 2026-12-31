@@ -48,6 +48,10 @@ struct PlayFlowView: View {
             case .privateGame:
                 // Private Game: category → quiz → invite friends → lobby → quiz
                 PrivateGameConnection()
+
+            case .tournament:
+                // Tournaments: list → details (+ rules) → scheduled lobby → quiz
+                TournamentsView()
             }
         }
         .environment(\.closePlayFlow, { dismiss() })
