@@ -203,10 +203,13 @@ extension QuizService {
 
 
     // Rejects a quiz and sends the reason to the player
-    func discardRequest(
-        request: QuizRequest,
-        reason: String
-    ) async throws {
+    func discardRequest(request: QuizRequest, reason: String) async throws {
+
+        guard let adminID = Auth.auth().currentUser?.uid else {
+            throw NSError(domain: "QuizService", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "Please log in first."
+            ])
+        }
 
         let cleanReason = reason.trimmingCharacters(
             in: .whitespacesAndNewlines
@@ -214,7 +217,6 @@ extension QuizService {
 
         guard !cleanReason.isEmpty,
               cleanReason.count <= 2000 else {
-
             throw NSError(
                 domain: "QuizService",
                 code: 1,
@@ -245,9 +247,7 @@ extension QuizService {
             .collection("adminFeedback")
             .document(feedback.id)
 
-        let data = try Firestore.Encoder().encode(
-            feedback
-        )
+        let data = try Firestore.Encoder().encode(feedback)
 
         let batch = db.batch()
 
@@ -262,6 +262,18 @@ extension QuizService {
             data,
             forDocument: feedbackRef
         )
+
+        // Creates the quiz rejection notification
+        let notification = try notificationService.prepareNotification(
+            recipientID: request.playerID,
+            senderID: adminID,
+            type: .adminMessage,
+            title: "Quiz Rejected",
+            message: "Your quiz \"\(String(request.quiz.title.prefix(100)))\" was rejected.\n\nReason: \(cleanReason)",
+            relatedID: request.id
+        )
+
+        batch.setData(notification.data, forDocument: notification.reference)
 
         try await batch.commit()
     }
