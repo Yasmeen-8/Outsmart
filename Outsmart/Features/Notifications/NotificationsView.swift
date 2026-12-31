@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import FirebaseCore
 
 struct NotificationsView: View {
     @Environment(AuthViewModel.self) private var auth
@@ -26,12 +27,20 @@ struct NotificationsView: View {
     @State private var errorToastMessage = ""
     @State private var errorToastTask: Task<Void, Never>? = nil
 
+    @State private var selectedReport: SupportReport? = nil
+    @State private var showFeedbackPage = false
+    @State private var selectedQuizNotification: Notification? = nil
+    
+    @State private var showCategorySuggestions = false
+    @State private var categoryViewModel = CategoryViewModel()
+
     private let friendshipService = FriendshipService()
 
     let notificationViewModel: NotificationViewModel
-    
+
     @Binding var selectedNotification: Notification?
 
+    // Allows the page to receive a selected notification from a banner
     init(notificationViewModel: NotificationViewModel, selectedNotification: Binding<Notification?> = .constant(nil)) {
         self.notificationViewModel = notificationViewModel
         self._selectedNotification = selectedNotification
@@ -41,17 +50,17 @@ struct NotificationsView: View {
         return themeViewModel.selectedTheme
     }
 
-    // Notifications received during the current visit.
+    // Notifications received during the current visit
     private var newNotifications: [Notification] {
         return notificationViewModel.notifications.filter { newNotificationIDs.contains($0.id) }
     }
 
-    // Previously read notifications.
+    // Notifications not included in the new notifications section
     private var olderNotifications: [Notification] {
         return notificationViewModel.notifications.filter { !newNotificationIDs.contains($0.id) }
     }
 
-    // Used to detect newly received unread notifications.
+    // Used to detect newly received unread notifications
     private var unreadNotificationIDs: Set<String> {
         return Set(notificationViewModel.notifications.filter { !$0.isRead }.map { $0.id })
     }
@@ -59,20 +68,37 @@ struct NotificationsView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                theme.background.ignoresSafeArea()
+                theme.background
+                    .ignoresSafeArea()
 
                 VStack(spacing: 20) {
+                    //header
+                    ZStack(alignment: .trailing) {
+                        Text("Notifications")
+                            .font(.system(size: 30, weight: .bold))
+                            .foregroundStyle(theme.text)
+                            .frame(maxWidth: .infinity, alignment: .center)
 
-                    Text("Notifications")
-                        .font(.system(size: 30, weight: .bold))
-                        .foregroundStyle(theme.text)
-                        .frame(maxWidth: .infinity, alignment: .center)
+                        if auth.player != nil && auth.admin == nil {
+                            NavigationLink {
+                                NotificationSettingsView()
+                                    .environment(notificationViewModel)
+                            } label: {
+                                Image(systemName: "gearshape")
+                                    .font(.system(size: 34))
+                                    .foregroundStyle(theme.text)
+                                    .frame(width: 44, height: 44)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Notification Settings")
+                        }
+                    }
 
-
+                    // Loading state
                     if notificationViewModel.isLoading {
                         CustomLoadingView(isFullScreen: true)
 
-                        
+                    // Error state
                     } else if !notificationViewModel.errorMessage.isEmpty {
                         VStack(spacing: 15) {
                             Image(systemName: "exclamationmark.triangle")
@@ -87,7 +113,7 @@ struct NotificationsView: View {
                             CustomButton(title: "Retry") {
                                 if let userID = auth.userID {
                                     notificationViewModel.stopListening()
-                                    notificationViewModel.startListening(userID: userID)
+                                    notificationViewModel.startListening(userID: userID, usesPlayerPreferences: auth.admin == nil)
 
                                     Task {
                                         await notificationViewModel.openNotificationsPage()
@@ -97,7 +123,7 @@ struct NotificationsView: View {
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    // MARK: - Empty State
+                    // Empty state
                     } else if notificationViewModel.notifications.isEmpty {
                         VStack(spacing: 15) {
                             Image(systemName: "bell.slash")
@@ -114,7 +140,7 @@ struct NotificationsView: View {
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    // MARK: - Notifications List
+                    // Notifications list
                     } else {
                         ScrollView {
                             LazyVStack(spacing: 0) {
@@ -135,21 +161,25 @@ struct NotificationsView: View {
                         .scrollIndicators(.hidden)
                     }
                 }
-                .padding(.horizontal, 25)
+                .adaptiveContent(maxWidth: AdaptiveLayout.wideContentMaxWidth)
                 .padding(.top, 30)
-                .frame(maxWidth: 450)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .frame(maxHeight: .infinity, alignment: .top)
             }
             .tint(theme.text)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .tabBar)
 
-            // MARK: - Friend Requests Destination
+            // Opens the related friend request
             .navigationDestination(isPresented: $showFriendRequests) {
                 FriendRequestsView(targetRequestID: targetRequestID, unavailableRequestMessage: unavailableRequestMessage)
             }
+            
+            // Opens the category suggestions page
+            .navigationDestination(isPresented: $showCategorySuggestions) {
+                CategorySuggestionsView(viewModel: categoryViewModel)
+            }
 
-            // MARK: - Friend Profile Destination
+            // Opens the related player's profile
             .navigationDestination(isPresented: $showFriendProfile) {
                 if let player = selectedPlayer {
                     FriendProfileView(player: player, friendshipViewModel: friendshipViewModel, onUnfriend: { selectedPlayer in friendToRemove = selectedPlayer })
@@ -174,7 +204,7 @@ struct NotificationsView: View {
                 }
             }
 
-            // MARK: - Notification Loading
+            // Shows loading while checking the related notification
             .allowsHitTesting(!isCheckingNotification)
             .overlay {
                 if isCheckingNotification {
@@ -182,7 +212,7 @@ struct NotificationsView: View {
                 }
             }
 
-            // MARK: - Error Toast
+            // Displays notification errors
             .overlay(alignment: .top) {
                 if showErrorToast {
                     CustomToast(message: errorToastMessage, icon: "xmark.circle.fill", textColor: theme.buttonText, backgroundColor: theme.primary)
@@ -192,32 +222,56 @@ struct NotificationsView: View {
                 }
             }
 
-            // MARK: - Page Initialization
-            .task {
-                newNotificationIDs = unreadNotificationIDs
-                await notificationViewModel.openNotificationsPage()
+            // Opens the specific report
+            .fullScreenCover(item: $selectedReport) { report in
+                AdminReportDetail(report: report)
             }
+
+            // Opens the feedback section
+            .fullScreenCover(isPresented: $showFeedbackPage) {
+                AdminReports(opensFeedback: true)
+            }
+
+            // Opens the specific quiz request
+            .fullScreenCover(item: $selectedQuizNotification) { notification in
+                AdminQuizRequests(targetRequestID: notification.relatedID)
+            }
+
+            // Handles notifications selected from in-app banners
             .task(id: selectedNotification?.id) {
                 guard let notification = selectedNotification else { return }
+
                 switch notification.type {
                 case .friendRequest:
                     await handleFriendRequestNotification(notification: notification)
+
                 case .friendRequestAccepted:
                     await handleAcceptedRequestNotification(notification: notification)
+
+                case .playerReport, .quizReport, .feedback, .quizPublishRequest, .categorySuggestion:
+                    await handleAdminNotification(notification: notification)
+
                 default:
                     break
                 }
+
                 if selectedNotification?.id == notification.id {
                     selectedNotification = nil
                 }
             }
 
-            // MARK: - Newly Received Notifications
-            .onChange(of: unreadNotificationIDs) { oldValue, newValue in
+            // Initializes the notifications page
+            .task {
+                newNotificationIDs = unreadNotificationIDs
+                await notificationViewModel.openNotificationsPage()
+            }
+
+            // Includes newly received notifications in the new section
+            .onChange(of: unreadNotificationIDs) { _, newValue in
                 newNotificationIDs.formUnion(newValue)
             }
 
-            // MARK: - Cleanup
+            // Clears temporary data when leaving the page
             .onDisappear {
                 notificationViewModel.closeNotificationsPage()
                 newNotificationIDs.removeAll()
@@ -227,7 +281,7 @@ struct NotificationsView: View {
         }
     }
 
-    // MARK: - New Notifications Header
+    // Displays the new notifications header
     private var newNotificationsHeader: some View {
         HStack(spacing: 10) {
             Rectangle()
@@ -246,7 +300,7 @@ struct NotificationsView: View {
         .padding(.vertical, 8)
     }
 
-    // MARK: - Reusable Notifications List
+    // Reusable list for new and older notifications
     private func notificationList(notifications: [Notification]) -> some View {
         ForEach(notifications) { notification in
             notificationItem(notification: notification)
@@ -258,7 +312,7 @@ struct NotificationsView: View {
         }
     }
 
-    // MARK: - Notification Item
+    // Determines the action for each notification type
     @ViewBuilder
     private func notificationItem(notification: Notification) -> some View {
         switch notification.type {
@@ -271,6 +325,7 @@ struct NotificationsView: View {
                 NotificationRow(notification: notification)
             }
             .buttonStyle(.plain)
+
         case .friendRequestAccepted:
             Button {
                 Task {
@@ -280,16 +335,87 @@ struct NotificationsView: View {
                 NotificationRow(notification: notification)
             }
             .buttonStyle(.plain)
-        case .gameInvite, .adminMessage, .quizPublishRequest, .playerReport, .quizReport, .feedback:
+
+        case .playerReport, .quizReport, .feedback, .quizPublishRequest, .categorySuggestion:
+            if auth.admin != nil {
+                Button {
+                    Task {
+                        await handleAdminNotification(notification: notification)
+                    }
+                } label: {
+                    NotificationRow(notification: notification)
+                }
+                .buttonStyle(.plain)
+            } else {
+                NotificationRow(notification: notification)
+            }
+
+        case .gameInvite, .adminMessage:
             NotificationRow(notification: notification)
         }
     }
 
-    // MARK: - Friend Request Notification Handling
-    private func handleFriendRequestNotification(notification: Notification) async {
-        guard !isCheckingNotification else {
+    // Handles quiz requests, reports and feedback notifications
+    private func handleAdminNotification(notification: Notification) async {
+        guard auth.admin != nil,
+              notification.recipientID == auth.userID,
+              !isCheckingNotification else { return }
+        
+        // Opens the category suggestions page
+        if notification.type == .categorySuggestion {
+            showCategorySuggestions = true
             return
         }
+
+        // Opens the related quiz request
+        if notification.type == .quizPublishRequest {
+            guard notification.relatedID != nil else {
+                displayErrorToast(message: "This quiz request is no longer available.")
+                return
+            }
+
+            selectedQuizNotification = notification
+            return
+        }
+
+        // Opens the feedback section
+        if notification.type == .feedback {
+            showFeedbackPage = true
+            return
+        }
+
+        // Retrieves the report associated with the notification
+        guard let reportID = notification.relatedID else {
+            displayErrorToast(message: "This report is no longer available.")
+            return
+        }
+
+        isCheckingNotification = true
+
+        defer {
+            isCheckingNotification = false
+        }
+
+        do {
+            let reports = try await SupportService().getPendingReports()
+
+            guard !Task.isCancelled else { return }
+
+            guard let report = reports.first(where: { $0.id == reportID }) else {
+                displayErrorToast(message: "This report has already been reviewed or is unavailable.")
+                return
+            }
+
+            selectedReport = report
+        } catch {
+            guard !Task.isCancelled else { return }
+            displayErrorToast(message: "Unable to open this report. Please try again.")
+        }
+    }
+
+    // Checks the current status of a friend request
+    private func handleFriendRequestNotification(notification: Notification) async {
+        guard !isCheckingNotification else { return }
 
         isCheckingNotification = true
 
@@ -335,13 +461,15 @@ struct NotificationsView: View {
         }
     }
 
-    // MARK: - Accepted Request Notification Handling
+    // Opens the profile of the player who accepted the request
     private func handleAcceptedRequestNotification(notification: Notification) async {
         guard !isCheckingNotification else { return }
 
         isCheckingNotification = true
 
-        defer { isCheckingNotification = false }
+        defer {
+            isCheckingNotification = false
+        }
 
         guard let senderID = notification.senderID else {
             displayErrorToast(message: "This player's profile is no longer available.")
@@ -355,15 +483,15 @@ struct NotificationsView: View {
             displayErrorToast(message: "Unable to open this player's profile.")
         }
     }
-    
-    // MARK: - Unavailable Friend Request
+
+    // Opens the requests page with an unavailable request message
     private func openUnavailableRequest() {
         targetRequestID = nil
         unavailableRequestMessage = "This friend request is no longer available."
         showFriendRequests = true
     }
 
-    // MARK: - Error Toast
+    // Displays a temporary error toast
     private func displayErrorToast(message: String) {
         errorToastTask?.cancel()
 
@@ -375,12 +503,12 @@ struct NotificationsView: View {
                 try await Task.sleep(for: .seconds(3))
                 showErrorToast = false
             } catch {
-                // The previous toast timer was cancelled.
+                // The previous toast timer was cancelled
             }
         }
     }
 
-    // MARK: - Unfriend Confirmation
+    // Displays the unfriend confirmation popup
     @ViewBuilder
     private var unfriendPopup: some View {
         if let player = friendToRemove {
@@ -409,7 +537,7 @@ struct NotificationsView: View {
         }
     }
 
-    // MARK: - Friendship Toast
+    // Displays the result of a friendship action
     @ViewBuilder
     private var friendshipToast: some View {
         if friendshipViewModel.showToast && !isRemovingFriend {

@@ -15,6 +15,7 @@ enum NotificationType: String, Codable {
     case playerReport
     case quizReport
     case feedback
+    case categorySuggestion
 }
 
 struct Notification: Identifiable, Codable {

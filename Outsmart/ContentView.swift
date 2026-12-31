@@ -22,7 +22,7 @@ struct HomeScreenView: View {
                 .toolbar(.hidden, for: .tabBar)
                 .tag(HomeTab.home)
 
-            achivements()
+            AchievementsView()
                 .toolbar(.hidden, for: .tabBar)
                 .tag(HomeTab.achievements)
 

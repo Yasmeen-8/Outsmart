@@ -98,23 +98,27 @@ struct FriendProfileView: View {
 
                     if canViewProfile {
 
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Badges")
-                                .font(.system(size: 25))
-                                .fontWeight(.bold)
-                                .foregroundStyle(theme.text)
+                        // Unlocked badges
+                        let badges = Achievement.all.filter {
+                            player.achievements?.contains($0.id) ?? false
+                        }
 
-                            HStack(spacing: 30) {
-                                Image(systemName: "medal.fill")
-                                Image(systemName: "medal.fill")
-                                Image(systemName: "medal.fill")
+                        if !badges.isEmpty {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text("Badges")
+                                    .font(.system(size: 25))
+                                    .fontWeight(.bold)
+                                    .foregroundStyle(theme.text)
+
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 12) {
+                                        ForEach(badges) { achievement in
+                                            AchievementBadge(achievement: achievement)
+                                        }
+                                    }
+                                    .padding(.vertical, 5)
+                                }
                             }
-                            .font(.system(size: 40))
-                            .foregroundStyle(theme.secondaryText)
-                            .frame(maxWidth: .infinity)
-                            .padding(18)
-                            .background(theme == .light ? Color.white.opacity(0.5) : theme.surface)
-                            .cornerRadius(15)
                         }
 
 

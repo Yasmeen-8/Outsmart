@@ -29,6 +29,7 @@ struct AdminQuizItem: Identifiable, Codable {
 class QuizService {
 
     private let db = Firestore.firestore()
+    private let notificationService = NotificationService()
 
     // Saves a quiz to Firebase
     func saveQuiz(quiz: AdminQuizItem) async throws {
@@ -113,10 +114,19 @@ extension QuizService {
         )
 
         let data = try Firestore.Encoder().encode(request)
-
-        try await db.collection("quizRequests")
-            .document(request.id)
-            .setData(data)
+        let requestRef = db.collection("quizRequests").document(request.id)
+        let notification = try notificationService.prepareNotification(
+            recipientID: NotificationService.adminID,
+            senderID: userID,
+            type: .quizPublishRequest,
+            title: "New Quiz Request",
+            message: "A new quiz is waiting for your approval.",
+            relatedID: request.id
+        )
+        let batch = db.batch()
+        batch.setData(data, forDocument: requestRef)
+        batch.setData(notification.data, forDocument: notification.reference)
+        try await batch.commit()
     }
 
 
@@ -139,6 +149,12 @@ extension QuizService {
 
     // Approves and publishes a quiz
     func approveRequest(request: QuizRequest) async throws {
+        
+        guard let adminID = Auth.auth().currentUser?.uid else {
+            throw NSError(domain: "QuizService", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "Please log in first."
+            ])
+        }
 
         let requestRef = db.collection("quizRequests")
             .document(request.id)
@@ -173,17 +189,39 @@ extension QuizService {
             forDocument: requestRef
         )
 
+        let notification = try notificationService.prepareNotification(
+            recipientID: request.playerID,
+            senderID: adminID,
+            type: .adminMessage,
+            title: "Quiz Approved",
+            message: "Your quiz \"\(String(request.quiz.title.prefix(100)))\" has been approved!",
+            relatedID: request.id
+        )
+        batch.setData(notification.data, forDocument: notification.reference)
         try await batch.commit()
     }
 
 
     // Rejects a quiz without publishing it
+    // Rejects a quiz without publishing it
     func discardRequest(request: QuizRequest) async throws {
-
-        try await db.collection("quizRequests")
-            .document(request.id)
-            .updateData([
-                "status": "rejected"
+        guard let adminID = Auth.auth().currentUser?.uid else {
+            throw NSError(domain: "QuizService", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "Please log in first."
             ])
+        }
+        let requestRef = db.collection("quizRequests").document(request.id)
+        let notification = try notificationService.prepareNotification(
+            recipientID: request.playerID,
+            senderID: adminID,
+            type: .adminMessage,
+            title: "Quiz Rejected",
+            message: "Your quiz \"\(String(request.quiz.title.prefix(100)))\" was not approved.",
+            relatedID: request.id
+        )
+        let batch = db.batch()
+        batch.updateData(["status": "rejected"], forDocument: requestRef)
+        batch.setData(notification.data, forDocument: notification.reference)
+        try await batch.commit()
     }
 }
