@@ -108,4 +108,25 @@ class NotificationService {
 
         try await db.collection("notificationPreferences").document(userID).setData(data, merge: true)
     }
+    
+    // Check whether a game invitation is still available
+    func getInvitationCode(lobbyID: String, senderID: String) async throws -> String? {
+
+        let document = try await db.collection("lobbies")
+            .document(lobbyID)
+            .getDocument(source: .server)
+
+        guard document.exists else { return nil }
+
+        let lobby = try document.data(as: MatchLobby.self)
+
+        guard lobby.isPrivate,
+              lobby.hostID == senderID,
+              lobby.status == .waiting,
+              !lobby.isFull else {
+            return nil
+        }
+
+        return lobby.joinCode
+    }
 }

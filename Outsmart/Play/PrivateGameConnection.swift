@@ -316,6 +316,9 @@ struct PrivateGameConnection: View {
 
     @State private var viewModel = PrivateGameConnectionViewModel()
     @State private var showJoinSheet = false
+    
+    var initialJoinCode: String? = nil
+    @State private var hasHandledInvitation = false
 
     private var theme: AppTheme {
         themeViewModel.selectedTheme
@@ -356,6 +359,17 @@ struct PrivateGameConnection: View {
         }
         .animation(.easeInOut(duration: 0.2), value: viewModel.stage)
         .tint(theme.text)
+        .task {
+            guard let code = initialJoinCode, !hasHandledInvitation else {
+                return
+            }
+
+            hasHandledInvitation = true
+
+            if !(await viewModel.join(code: code, player: auth.player)) {
+                showJoinSheet = true
+            }
+        }
         .sheet(isPresented: $showJoinSheet) {
             JoinCodeCard(errorMessage: viewModel.errorMessage) { code in
                 if await viewModel.join(code: code, player: auth.player) {

@@ -30,7 +30,15 @@ struct NotificationsView: View {
     @State private var selectedReport: SupportReport? = nil
     @State private var showFeedbackPage = false
     @State private var selectedQuizNotification: Notification? = nil
-    
+
+    // Private game invitation
+    private struct GameInvitation: Identifiable {
+        let id: String
+        let code: String
+    }
+
+    @State private var selectedGameInvitation: GameInvitation?
+
     @State private var showCategorySuggestions = false
     @State private var categoryViewModel = CategoryViewModel()
 
@@ -52,12 +60,16 @@ struct NotificationsView: View {
 
     // Notifications received during the current visit
     private var newNotifications: [Notification] {
-        return notificationViewModel.notifications.filter { newNotificationIDs.contains($0.id) }
+        return notificationViewModel.notifications.filter {
+            newNotificationIDs.contains($0.id)
+        }
     }
 
     // Notifications not included in the new notifications section
     private var olderNotifications: [Notification] {
-        return notificationViewModel.notifications.filter { !newNotificationIDs.contains($0.id) }
+        return notificationViewModel.notifications.filter {
+            !newNotificationIDs.contains($0.id)
+        }
     }
 
     // Used to detect newly received unread notifications
@@ -72,7 +84,7 @@ struct NotificationsView: View {
                     .ignoresSafeArea()
 
                 VStack(spacing: 20) {
-                    //header
+                    // Header
                     ZStack(alignment: .trailing) {
                         Text("Notifications")
                             .font(.system(size: 30, weight: .bold))
@@ -173,7 +185,7 @@ struct NotificationsView: View {
             .navigationDestination(isPresented: $showFriendRequests) {
                 FriendRequestsView(targetRequestID: targetRequestID, unavailableRequestMessage: unavailableRequestMessage)
             }
-            
+
             // Opens the category suggestions page
             .navigationDestination(isPresented: $showCategorySuggestions) {
                 CategorySuggestionsView(viewModel: categoryViewModel)
@@ -237,6 +249,11 @@ struct NotificationsView: View {
                 AdminQuizRequests(targetRequestID: notification.relatedID)
             }
 
+            // Opens the invited private game
+            .fullScreenCover(item: $selectedGameInvitation) { invitation in
+                PrivateGameConnection(initialJoinCode: invitation.code)
+            }
+
             // Handles notifications selected from in-app banners
             .task(id: selectedNotification?.id) {
                 guard let notification = selectedNotification else { return }
@@ -247,6 +264,9 @@ struct NotificationsView: View {
 
                 case .friendRequestAccepted:
                     await handleAcceptedRequestNotification(notification: notification)
+
+                case .gameInvite:
+                    await handleGameInvitation(notification: notification)
 
                 case .playerReport, .quizReport, .feedback, .quizPublishRequest, .categorySuggestion:
                     await handleAdminNotification(notification: notification)
@@ -280,6 +300,8 @@ struct NotificationsView: View {
             }
         }
     }
+
+    // MARK: - Notifications List
 
     // Displays the new notifications header
     private var newNotificationsHeader: some View {
@@ -350,17 +372,64 @@ struct NotificationsView: View {
                 NotificationRow(notification: notification)
             }
 
-        case .gameInvite, .adminMessage:
+        case .gameInvite:
+            Button {
+                Task {
+                    await handleGameInvitation(notification: notification)
+                }
+            } label: {
+                NotificationRow(notification: notification)
+            }
+            .buttonStyle(.plain)
+
+        case .adminMessage:
             NotificationRow(notification: notification)
         }
     }
+
+    // MARK: - Game Invitations
+
+    // Open the private game associated with the notification
+    private func handleGameInvitation(notification: Notification) async {
+        guard let userID = auth.player?.id,
+              notification.recipientID == userID,
+              !isCheckingNotification else { return }
+
+        guard let lobbyID = notification.relatedID,
+              let senderID = notification.senderID else {
+            displayErrorToast(message: "This invitation is unavailable.")
+            return
+        }
+
+        isCheckingNotification = true
+        defer { isCheckingNotification = false }
+
+        do {
+            let code = try await NotificationService().getInvitationCode(lobbyID: lobbyID, senderID: senderID)
+
+            guard !Task.isCancelled, auth.player?.id == userID else { return }
+
+            guard let code else {
+                displayErrorToast(message: "This game is no longer available.")
+                return
+            }
+
+            selectedGameInvitation = GameInvitation(id: notification.id, code: code)
+
+        } catch {
+            guard !Task.isCancelled, auth.player?.id == userID else { return }
+            displayErrorToast(message: "Unable to open this game.")
+        }
+    }
+
+    // MARK: - Admin Notifications
 
     // Handles quiz requests, reports and feedback notifications
     private func handleAdminNotification(notification: Notification) async {
         guard auth.admin != nil,
               notification.recipientID == auth.userID,
               !isCheckingNotification else { return }
-        
+
         // Opens the category suggestions page
         if notification.type == .categorySuggestion {
             showCategorySuggestions = true
@@ -412,6 +481,8 @@ struct NotificationsView: View {
             displayErrorToast(message: "Unable to open this report. Please try again.")
         }
     }
+
+    // MARK: - Friendship Notifications
 
     // Checks the current status of a friend request
     private func handleFriendRequestNotification(notification: Notification) async {
@@ -491,6 +562,8 @@ struct NotificationsView: View {
         showFriendRequests = true
     }
 
+    // MARK: - Error Toast
+
     // Displays a temporary error toast
     private func displayErrorToast(message: String) {
         errorToastTask?.cancel()
@@ -507,6 +580,8 @@ struct NotificationsView: View {
             }
         }
     }
+
+    // MARK: - Friendship Popup and Toast
 
     // Displays the unfriend confirmation popup
     @ViewBuilder

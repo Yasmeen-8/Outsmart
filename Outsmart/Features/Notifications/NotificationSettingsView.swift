@@ -85,6 +85,14 @@ struct NotificationSettingsView: View {
                             icon: "bubble.left.and.bubble.right",
                             keyPath: \.chatMessages
                         )
+                        
+                        Divider()
+
+                        notificationToggle(
+                            title: "Game Invitations",
+                            icon: "gamecontroller",
+                            keyPath: \.gameInvitations
+                        )
                     }
 
                     descriptionText("Muting notifications does not affect your messages, friend requests, notification history or unread counts.")
