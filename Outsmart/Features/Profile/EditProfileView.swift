@@ -50,8 +50,9 @@ struct EditProfileView: View {
             theme.background
                 .ignoresSafeArea()
 
-            VStack(spacing: 20) {
-                Text("Edit Profile")
+            ScrollView {
+                VStack(spacing: 20) {
+                    Text("Edit Profile")
                     .font(.system(size: 30))
                     .fontWeight(.bold)
                     .foregroundStyle(theme.bodyText)
@@ -95,10 +96,10 @@ struct EditProfileView: View {
                 }
                 .padding(.bottom, 20)
             }
-            .frame(maxWidth: 400)
-            .padding(.horizontal, 20)
-            .padding(.top, 40)
-            .frame(maxHeight: .infinity, alignment: .top)
+                .adaptiveContent()
+                .padding(.top, 40)
+            }
+            .scrollIndicators(.hidden)
             .disabled(userViewModel.isLoading || showPopup || showDiscardPopup)
 
             // Save changes confirmation

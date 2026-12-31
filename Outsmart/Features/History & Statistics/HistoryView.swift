@@ -53,7 +53,6 @@ struct HistoryView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 25)
                 }
 
                 // Content
@@ -66,7 +65,6 @@ struct HistoryView: View {
                     Text(viewModel.errorMessage)
                         .foregroundStyle(.red)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 25)
                         .frame(maxHeight: .infinity)
 
                 } else if filteredRecords.isEmpty {
@@ -93,12 +91,11 @@ struct HistoryView: View {
                                 HistoryCard(record: record)
                             }
                         }
-                        .padding(.horizontal, 25)
                         .padding(.bottom, 20)
                     }
                 }
             }
-            .frame(maxWidth: 450)
+            .adaptiveContent()
             .padding(.top, 10)
         }
         .tint(theme.text)

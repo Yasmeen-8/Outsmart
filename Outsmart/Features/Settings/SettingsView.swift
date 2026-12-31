@@ -154,10 +154,8 @@ struct SettingsView: View {
                         showLogoutPopup = true
                     }
                 }
-                .padding(.horizontal, 25)
+                .adaptiveContent()
                 .padding(.bottom, 15)
-                .frame(maxWidth: 450)
-                .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
             .allowsHitTesting(!showLogoutPopup && !userViewModel.isLoading)

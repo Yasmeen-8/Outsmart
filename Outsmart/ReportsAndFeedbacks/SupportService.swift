@@ -44,6 +44,10 @@ final class SupportService {
     private var db: Firestore {
         Firestore.firestore()
     }
+    
+    private var notificationService: NotificationService {
+        NotificationService()
+    }
 
 
     // Creates an error message
@@ -143,7 +147,18 @@ final class SupportService {
             feedback
         )
 
-        try await reference.setData(data)
+        let notification = try notificationService.prepareNotification(
+            recipientID: NotificationService.adminID,
+            senderID: player.id,
+            type: .feedback,
+            title: "New Feedback",
+            message: "A player submitted new feedback.",
+            relatedID: feedback.id
+        )
+        let batch = db.batch()
+        batch.setData(data, forDocument: reference)
+        batch.setData(notification.data, forDocument: notification.reference)
+        try await batch.commit()
     }
 
 
@@ -196,7 +211,19 @@ final class SupportService {
             report
         )
 
-        try await reference.setData(data)
+        let isQuizReport = ["Create quiz not working", "Quizzes not loading"].contains(category)
+        let notification = try notificationService.prepareNotification(
+            recipientID: NotificationService.adminID,
+            senderID: player.id,
+            type: isQuizReport ? .quizReport : .playerReport,
+            title: isQuizReport ? "New Quiz Report" : "New Player Report",
+            message: isQuizReport ? "A player submitted a quiz report." : "A player submitted a player report.",
+            relatedID: report.id
+        )
+        let batch = db.batch()
+        batch.setData(data, forDocument: reference)
+        batch.setData(notification.data, forDocument: notification.reference)
+        try await batch.commit()
     }
 
 
@@ -307,10 +334,18 @@ final class SupportService {
                 ]
 
 
-                // Stores the admin's response
+                // Stores the admin's response and prepares a notification
                 if let cleanReply = cleanReply {
-
                     changes["adminReply"] = cleanReply
+                    let notification = try self.notificationService.prepareNotification(
+                        recipientID: report.playerID,
+                        senderID: adminID,
+                        type: .adminMessage,
+                        title: "Response to Your Report",
+                        message: String(cleanReply.prefix(450)),
+                        relatedID: report.id
+                    )
+                    transaction.setData(notification.data, forDocument: notification.reference)
                 }
 
 

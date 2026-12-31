@@ -70,9 +70,10 @@ struct SocialView: View {
                     VStack(spacing: 20) {
 
                         Text("Social")
-                            .font(.system(size: 30))
-                            .fontWeight(.bold)
+                            .font(.system(size: 30, weight: .bold))
                             .foregroundStyle(theme.text)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 44)
 
 
                         LazyVGrid(columns: columns, spacing: 15) {
@@ -107,10 +108,12 @@ struct SocialView: View {
                         }
                         LeaderboardView()
                             .padding(.top, 10)
-
                     }
                     .padding(.horizontal, 25)
+                    .padding(.top, 30)
+                    .padding(.bottom, 80)
                 }
+                .navigationBarTitleDisplayMode(.inline)
                 .navigationDestination(for: SocialDestination.self) { destination in
                     switch destination {
                     case .chat(let senderID):
