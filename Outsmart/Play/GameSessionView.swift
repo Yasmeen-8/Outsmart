@@ -46,7 +46,7 @@ struct GameSessionView: View {
                 QuestionPage(viewModel: viewModel, onQuit: { Task { await quit() } })
 
             case .results:
-                ResultsPage(viewModel: viewModel, onDone: closePlayFlow)
+                ResultsPage(viewModel: viewModel, onDone: closePlayFlow.callAsFunction)
 
             case .failed:
                 StartingQuizView(viewModel: viewModel, onCancel: leave)

@@ -61,7 +61,7 @@ struct PrivateGameView: View {
                 Text("The host closed this game.")
             }
         }
-        .environment(\.closePlayFlow, { dismiss() })
+        .environment(\.closePlayFlow, ClosePlayFlowAction { dismiss() })
         .tint(theme.text)
         .hideCustomTabBar()
         .task {

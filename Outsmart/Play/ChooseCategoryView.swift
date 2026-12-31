@@ -33,7 +33,7 @@ struct ChooseCategoryView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 20) {
-                PlayHeader(title: mode == .privateGame ? "Private Game" : "Choose a category to play", onBack: closePlayFlow)
+                PlayHeader(title: mode == .privateGame ? "Private Game" : "Choose a category to play", onBack: closePlayFlow.callAsFunction)
 
                 CategorySearchBar(text: $viewModel.searchText, placeholder: "Search a category")
                     .padding(.horizontal, 25)

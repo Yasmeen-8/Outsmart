@@ -373,7 +373,7 @@ struct TournamentListScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PlayHeader(title: "Tournaments", onBack: closePlayFlow)
+            PlayHeader(title: "Tournaments", onBack: closePlayFlow.callAsFunction)
 
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 ScrollView {

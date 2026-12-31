@@ -283,7 +283,7 @@ struct PrivateGameConnection: View {
                         showJoinSheet = true
                     })
                 }
-                .environment(\.pickPrivateGameQuiz, { quiz in viewModel.select(quiz: quiz) })
+                .environment(\.pickPrivateGameQuiz, PickPrivateGameQuizAction { quiz in viewModel.select(quiz: quiz) })
 
             case .inviteFriends:
                 InviteFriendsScreen(viewModel: viewModel)
