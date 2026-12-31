@@ -1,10 +1,4 @@
-//
-//  ResultsPage.swift
-//  Outsmart
-//
-//  Created by BP-36-201-06 on 13/12/2026.
-//  Final score screen: points, correct answers, XP earned and standings/leaderboard.
-//
+
 
 import SwiftUI
 
@@ -41,15 +35,7 @@ struct ResultsPage: View {
                 VStack(alignment: .leading, spacing: 10) {
                     if viewModel.isMultiplayer {
                         sectionTitle("Standings")
-                        ForEach(Array(viewModel.finalStandings.enumerated()), id: \.element.id) { position, player in
-                            ResultRow(
-                                position: position + 1,
-                                name: player.username,
-                                detail: "\(player.correctAnswers)/\(viewModel.totalQuestions) correct",
-                                score: player.score,
-                                isMe: player.id == viewModel.myPlayerID
-                            )
-                        }
+                        LeaderboardContent(entries: multiplayerEntries, currentUserID: currentUserID)
                     } else {
                         sectionTitle("Solo Leaderboard")
                         if viewModel.isLoadingLeaderboard {
@@ -58,15 +44,8 @@ struct ResultsPage: View {
                                 .frame(maxWidth: .infinity)
                         } else if viewModel.soloLeaderboard.isEmpty {
                             CategoryEmptyState(message: "The leaderboard couldn't be loaded.")
-                        }
-                        ForEach(Array(viewModel.soloLeaderboard.enumerated()), id: \.element.id) { position, entry in
-                            ResultRow(
-                                position: position + 1,
-                                name: entry.username,
-                                detail: "\(entry.correctAnswers)/\(entry.totalQuestions) correct",
-                                score: entry.score,
-                                isMe: entry.id == viewModel.myPlayerID
-                            )
+                        } else {
+                            LeaderboardContent(entries: soloEntries, currentUserID: currentUserID)
                         }
                     }
                 }
@@ -84,7 +63,27 @@ struct ResultsPage: View {
      - Solo: `soloLeaderboard` is loaded from quizzes/{quizID}/soloScores after this
        player's best score is saved, so their new result is already included.
      - Done closes the whole play flow and returns to the Home page.
+     - Both lists are converted to `Leaderboard` entries so they can be shown with the
+       same podium + rows design (`LeaderboardContent`) used on the Social page.
      */
+
+    private var currentUserID: String {
+        viewModel.myPlayerID ?? ""
+    }
+
+    // Lobby players are already sorted by score in `finalStandings`
+    private var multiplayerEntries: [Leaderboard] {
+        viewModel.finalStandings.map { player in
+            Leaderboard(id: player.id, username: player.username, profileImage: player.profileImage, points: player.score)
+        }
+    }
+
+    // Solo scores come from Firestore already ordered highest first
+    private var soloEntries: [Leaderboard] {
+        viewModel.soloLeaderboard.map { entry in
+            Leaderboard(id: entry.id, username: entry.username, profileImage: entry.profileImage ?? "avatar_01", points: entry.score)
+        }
+    }
 
 
     // MARK: - Summary
@@ -161,53 +160,5 @@ struct ResultsPage: View {
             }
         }
         return "\(medals[placement] ?? "")\(placement)\(suffix) place"
-    }
-}
-
-
-// MARK: - Result Row
-
-// One player in the standings / leaderboard
-struct ResultRow: View {
-    @Environment(ThemeViewModel.self) private var themeViewModel
-
-    let position: Int
-    let name: String
-    let detail: String
-    let score: Int
-    let isMe: Bool
-
-    private var theme: AppTheme {
-        themeViewModel.selectedTheme
-    }
-
-    var body: some View {
-        HStack(spacing: 15) {
-            Text("\(position)")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(theme.text)
-                .frame(width: 30)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(isMe ? "\(name) (You)" : name)
-                    .font(.system(size: 17, weight: isMe ? .bold : .medium))
-                    .foregroundStyle(theme.bodyText)
-                Text(detail)
-                    .font(.system(size: 13))
-                    .foregroundStyle(theme.secondaryText)
-            }
-
-            Spacer()
-
-            Text("\(score)")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(theme.bodyText)
-                .monospacedDigit()
-        }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 12)
-        .background(isMe ? theme.rowHighlight : theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .accessibilityElement(children: .combine)
     }
 }

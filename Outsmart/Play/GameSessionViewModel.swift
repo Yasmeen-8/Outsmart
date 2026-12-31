@@ -118,7 +118,7 @@ final class GameSessionViewModel {
 
     // ⭐️ PRIVATE LOBBY HOOK: play inside a lobby that was already created/joined
     init(privateLobby: MatchLobby, quiz: AdminQuizItem?) {
-        self.mode = .playNow
+        self.mode = .privateGame
         self.quiz = quiz
         self.presetLobby = privateLobby
     }
@@ -165,6 +165,10 @@ final class GameSessionViewModel {
             case .random:
                 let lobby = try await service.joinRandomLobby(player: matchPlayer)
                 try await enterLobby(lobby)
+
+            case .privateGame:
+                // Private games always arrive with their lobby (handled above)
+                throw PlayError.lobbyNotFound
             }
         } catch {
             phase = .failed(error.localizedDescription)
@@ -530,6 +534,7 @@ final class GameSessionViewModel {
             let soloScore = SoloScore(
                 id: me.id,
                 username: me.username,
+                profileImage: me.profileImage,
                 score: score,
                 correctAnswers: correctCount,
                 totalQuestions: totalQuestions

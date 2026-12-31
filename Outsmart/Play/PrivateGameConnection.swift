@@ -1,646 +1,771 @@
+//
+//  PrivateGameConnection.swift
+//  Outsmart
+//
+//  Private Game flow, opened from the "Private Game" button on the Home page:
+//  category → quiz → invite friends → lobby with invitation code → live game.
+//  Friends can also join with the invitation code ("Or: Join Game").
+//
+
 import SwiftUI
+import Observation
+import FirebaseFirestore
 
-// MARK: - 1. Theme
+// MARK: - View Model
 
-enum PrivateGameTheme {
-    // Colors
-    static let background = Color(red: 0.98, green: 0.945, blue: 0.89)
-    static let accent = Color(red: 0.56, green: 0.16, blue: 0.13)
-    static let avatar = Color(red: 0.80, green: 0.22, blue: 0.43)
-    static let joinedBadge = Color.green
-    static let waitingBadge = Color.black
-    static let border = Color.gray.opacity(0.5)
+@MainActor
+@Observable
+final class PrivateGameConnectionViewModel {
 
-    // Layout
-    static let cornerRadius: CGFloat = 12
-    static let screenPadding: CGFloat = 20
-    static let playerAvatarSize: CGFloat = 84
-    static let friendAvatarSize: CGFloat = 40
-    static let hostAvatarSize: CGFloat = 60
+    // Which screen of the flow is showing
+    enum Stage: Equatable {
+        case pickQuiz
+        case inviteFriends
+        case lobby
+        case playing
+    }
 
-    // Copy
-    static let title = "Private Game"
-    static let pickQuizLabel = "Pick a Quiz"
-    static let searchPlaceholder = "Search for a Quiz"
-    static let quizLabel = "Quiz"
-    static let friendsLabel = "Friends"
-    static let playersLabel = "Players:"
-    static let invitationLabel = "Invitation Code:"
-    static let hostLabel = "Host:"
-    static let orLabel = "Or:"
-    static let joinButton = "Join Game"
-    static let inviteButton = "Invite"
-    static let startButton = "Start"
-    static let hostWaitingText = "waiting for your friends\nto join the game"
-    static let guestWaitingText = "Waiting for the Host to start\nthe game."
-    static let joinCodeTitle = "Enter Invitation code"
-    static let joinCodePlaceholder = "Write invitation code"
+    // One avatar in the lobby grid (joined player, or invited friend who hasn't joined yet)
+    struct LobbySlot: Identifiable, Hashable {
+        let id: String
+        let username: String
+        let profileImage: String
+        let hasJoined: Bool
+    }
+
+    private(set) var stage: Stage = .pickQuiz
+    private(set) var selectedQuiz: AdminQuizItem?
+    private(set) var lobby: MatchLobby?
+
+    // Invite friends
+    private(set) var friends: [PublicProfile] = []
+    private(set) var isLoadingFriends = false
+    private(set) var selectedFriendIDs: Set<String> = []
+    private(set) var invitedFriends: [PublicProfile] = []
+
+    private(set) var isLoading = false
+    var errorMessage: String?
+    var gameWasClosed = false
+
+    @ObservationIgnored private let playService = PlayService()
+    @ObservationIgnored private let friendshipService = FriendshipService()
+    @ObservationIgnored private let notificationService = NotificationService()
+    @ObservationIgnored private var lobbyListener: ListenerRegistration?
+    @ObservationIgnored private var myID: String?
+
+    // Smallest number of players (host included) before the host can press Start
+    static let minimumPlayers = 2
+
+
+    // MARK: Derived values
+
+    func isHost(_ playerID: String?) -> Bool {
+        guard let lobby, let playerID else { return false }
+        return lobby.hostID == playerID
+    }
+
+    var host: MatchPlayer? {
+        guard let lobby else { return nil }
+        return lobby.players[lobby.hostID]
+    }
+
+    // Joined players first (in the order they joined), then invited friends still on their way
+    var lobbySlots: [LobbySlot] {
+        guard let lobby else { return [] }
+
+        let joined = lobby.players.values
+            .sorted { $0.joinedAt < $1.joinedAt }
+            .map { LobbySlot(id: $0.id, username: $0.username, profileImage: $0.profileImage, hasJoined: true) }
+
+        let waiting = invitedFriends
+            .filter { lobby.players[$0.id] == nil }
+            .map { LobbySlot(id: $0.id, username: $0.username, profileImage: $0.profileImage, hasJoined: false) }
+
+        return joined + waiting
+    }
+
+    var canStart: Bool {
+        (lobby?.players.count ?? 0) >= Self.minimumPlayers
+    }
+
+
+    // MARK: Pick quiz
+
+    func select(quiz: AdminQuizItem) {
+        selectedQuiz = quiz
+        errorMessage = nil
+        stage = .inviteFriends
+    }
+
+
+    // MARK: Invite friends
+
+    // Loads the player's friends (public profiles) once
+    func loadFriends(userID: String?) async {
+        guard let userID, friends.isEmpty, !isLoadingFriends else { return }
+
+        isLoadingFriends = true
+        do {
+            friends = try await friendshipService.getFriends(userID: userID)
+                .sorted { $0.username.localizedCaseInsensitiveCompare($1.username) == .orderedAscending }
+        } catch {
+            print("❌ PrivateGameConnection – loading friends failed: \(error)")
+            errorMessage = "Your friends could not be loaded."
+        }
+        isLoadingFriends = false
+    }
+
+    func toggleFriend(_ friendID: String) {
+        if selectedFriendIDs.contains(friendID) {
+            selectedFriendIDs.remove(friendID)
+        } else {
+            selectedFriendIDs.insert(friendID)
+        }
+    }
+
+    func backToPickQuiz() {
+        selectedFriendIDs = []
+        errorMessage = nil
+        stage = .pickQuiz
+    }
+
+    // ⭐️ Creates the private lobby, then sends a game invite notification to every selected friend
+    func inviteAndCreateLobby(host player: Player?) async {
+        guard let player else {
+            errorMessage = PlayError.notLoggedIn.localizedDescription
+            return
+        }
+        guard let quiz = selectedQuiz else { return }
+
+        isLoading = true
+        defer { isLoading = false }
+
+        let me = MatchPlayer(id: player.id, username: player.username, profileImage: player.profileImage)
+        let invited = friends.filter { selectedFriendIDs.contains($0.id) }
+
+        do {
+            let lobby = try await playService.createLobby(
+                quiz: quiz,
+                host: me,
+                isPrivate: true,
+                maxPlayers: max(8, invited.count + 1)
+            )
+
+            myID = player.id
+            invitedFriends = invited
+            errorMessage = nil
+            enter(lobby)
+
+            // Invites are sent after the lobby exists, so the code in the message already works
+            let code = lobby.joinCode ?? ""
+            for friend in invited {
+                do {
+                    try await notificationService.sendNotification(
+                        recipientID: friend.id,
+                        senderID: player.id,
+                        type: .gameInvite,
+                        title: "Private Game Invite",
+                        message: "@\(player.username) invited you to play \"\(quiz.title)\". Join with code \(code)",
+                        relatedID: lobby.id
+                    )
+                } catch {
+                    print("❌ PrivateGameConnection – invite to \(friend.username) failed: \(error)")
+                }
+            }
+        } catch {
+            print("❌ PrivateGameConnection – creating the lobby failed: \(error)")
+            errorMessage = error.localizedDescription
+        }
+    }
+    /*
+     HOW IT WORKS:
+     1. `PlayService.createLobby(isPrivate: true)` saves a lobby in "lobbies" with a
+        6 character `joinCode` and no matchmaking timer.
+     2. Each selected friend gets a `gameInvite` notification (notifications collection)
+        with the code in the message and the lobby ID in `relatedID`.
+     3. The invited friends are remembered on the host's phone so the lobby can show
+        them with a "waiting" badge until they join.
+     */
+
+
+    // MARK: Join with code
+
+    // ⭐️ Joins a friend's private lobby with its invitation code. Returns true on success.
+    func join(code: String, player: Player?) async -> Bool {
+        guard let player else {
+            errorMessage = PlayError.notLoggedIn.localizedDescription
+            return false
+        }
+
+        isLoading = true
+        defer { isLoading = false }
+
+        let me = MatchPlayer(id: player.id, username: player.username, profileImage: player.profileImage)
+
+        do {
+            let lobby = try await playService.joinPrivateLobby(code: code, player: me)
+            myID = player.id
+            invitedFriends = []
+            errorMessage = nil
+            enter(lobby)
+            return true
+        } catch {
+            print("❌ PrivateGameConnection – joining with code \(code) failed: \(error)")
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+
+    // MARK: Lobby
+
+    private func enter(_ lobby: MatchLobby) {
+        self.lobby = lobby
+        stage = .lobby
+
+        lobbyListener?.remove()
+        lobbyListener = playService.listenToLobby(id: lobby.id) { [weak self] updatedLobby in
+            Task { @MainActor in
+                self?.handleLobbyUpdate(updatedLobby)
+            }
+        }
+    }
+
+    // ⭐️ Live lobby updates: players joining/leaving, host starting or closing the game
+    private func handleLobbyUpdate(_ updatedLobby: MatchLobby?) {
+        guard stage == .lobby else { return }
+
+        guard let updatedLobby else {
+            // The host closed the lobby
+            let wasHost = isHost(myID)
+            resetToStart()
+            gameWasClosed = !wasHost
+            return
+        }
+
+        lobby = updatedLobby
+
+        if updatedLobby.status == .inProgress {
+            stopListening()
+            stage = .playing
+        }
+    }
+    /*
+     HOW IT WORKS:
+     As soon as the lobby turns "inProgress" (the host pressed Start) every phone stops
+     listening here and hands the lobby to GameSessionView, which runs the questions
+     exactly like a public multiplayer game.
+     */
+
+    // Host taps Start
+    func startGame() async {
+        guard let lobby, isHost(myID), canStart else { return }
+
+        do {
+            try await playService.startLobby(id: lobby.id)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    // Back button in the lobby: the host closes the lobby, a guest just leaves it
+    func leaveLobby() async {
+        guard let lobby, let myID else {
+            resetToStart()
+            return
+        }
+
+        stopListening()
+        let wasHost = isHost(myID)
+        try? await playService.leaveLobby(id: lobby.id, playerID: myID)
+
+        self.lobby = nil
+        invitedFriends = []
+        stage = wasHost ? .inviteFriends : .pickQuiz
+    }
+
+    // Called when the whole flow is closed (leaves a lobby that is still waiting)
+    func close() async {
+        if stage == .lobby {
+            await leaveLobby()
+        }
+        stopListening()
+    }
+
+    func stopListening() {
+        lobbyListener?.remove()
+        lobbyListener = nil
+    }
+
+    private func resetToStart() {
+        stopListening()
+        lobby = nil
+        invitedFriends = []
+        selectedFriendIDs = []
+        stage = .pickQuiz
+    }
 }
 
-// MARK: - 2. Models
 
-struct Quiz: Identifiable, Hashable {
-    let id = UUID()
-    var name: String
-    var ownerUsername: String
-}
+// MARK: - Root View
 
-struct Friend: Identifiable, Hashable {
-    let id = UUID()
-    var name: String
-    var username: String
-    var level: Int
-    var isOnline: Bool = false
-}
-
-enum JoinStatus {
-    case joined
-    case waiting
-}
-
-struct LobbyPlayer: Identifiable, Hashable {
-    let id = UUID()
-    var name: String
-    var status: JoinStatus
-}
-
-/// Which screen of the flow is showing.
-enum PrivateGameStage {
-    case pickQuiz
-    case inviteFriends
-    case hostLobby
-    case guestLobby
-}
-
-// MARK: - 3. Sample data (replace with real data)
-
-enum PrivateGameSampleData {
-    static let quizzes: [Quiz] = [
-        Quiz(name: "World Challenge", ownerUsername: "Username"),
-    ]
-
-    static let friends: [Friend] = [
-        Friend(name: "Maya", username: "Username", level: 20, isOnline: true),
-    ]
-
-    static let players: [LobbyPlayer] = [
-        LobbyPlayer(name: "Maya", status: .joined),
-    ]
-}
-
-// MARK: - 4. Root view
-
+// Shown by PlayFlowView for `PlayMode.privateGame`
 struct PrivateGameConnection: View {
-    // Inputs (all editable from the call site)
-    var quizzes: [Quiz] = PrivateGameSampleData.quizzes
-    var friends: [Friend] = PrivateGameSampleData.friends
-    var players: [LobbyPlayer] = PrivateGameSampleData.players
-    var hostName = "Yasmeen"
-    var invitationCode = "3729921"
+    @Environment(AuthViewModel.self) private var auth
+    @Environment(ThemeViewModel.self) private var themeViewModel
 
-    /// Called when the host taps Start.
-    var onStart: () -> Void = {}
-    /// Called with the selected quiz and invited friends when the host taps Invite.
-    var onInvite: (Quiz, [Friend]) -> Void = { _, _ in }
-    /// Called with the typed code when a guest taps Join Game.
-    var onJoin: (String) -> Void = { _ in }
-
-    // Flow state
-    @State private var stage: PrivateGameStage = .pickQuiz
-    @State private var selectedQuiz: Quiz?
-    @State private var invitedFriendIDs: Set<Friend.ID> = []
+    @State private var viewModel = PrivateGameConnectionViewModel()
     @State private var showJoinSheet = false
 
+    private var theme: AppTheme {
+        themeViewModel.selectedTheme
+    }
+
     var body: some View {
-        Group {
-            switch stage {
+        ZStack {
+            theme.background
+                .ignoresSafeArea()
+
+            switch viewModel.stage {
             case .pickQuiz:
-                PickQuizScreen(
-                    quizzes: quizzes,
-                    onSelect: { quiz in
-                        selectedQuiz = quiz
-                        stage = .inviteFriends
-                    },
-                    onJoinTapped: { showJoinSheet = true }
-                )
+                // ⭐️ Same category → quiz screens as Play Now / Play Solo
+                NavigationStack {
+                    ChooseCategoryView(mode: .privateGame, onJoinWithCode: {
+                        viewModel.errorMessage = nil
+                        showJoinSheet = true
+                    })
+                }
+                .environment(\.pickPrivateGameQuiz, { quiz in viewModel.select(quiz: quiz) })
 
             case .inviteFriends:
-                InviteFriendsScreen(
-                    quiz: selectedQuiz,
-                    friends: friends,
-                    selectedFriendIDs: $invitedFriendIDs,
-                    onBack: { stage = .pickQuiz },
-                    onInvite: {
-                        if let quiz = selectedQuiz {
-                            onInvite(quiz, friends.filter { invitedFriendIDs.contains($0.id) })
-                        }
-                        stage = .hostLobby
-                    }
-                )
+                InviteFriendsScreen(viewModel: viewModel)
 
-            case .hostLobby:
-                LobbyScreen(
-                    role: .host,
-                    hostName: hostName,
-                    invitationCode: invitationCode,
-                    players: players,
-                    onBack: { stage = .inviteFriends },
-                    onStart: onStart
-                )
+            case .lobby:
+                PrivateLobbyScreen(viewModel: viewModel)
 
-            case .guestLobby:
-                LobbyScreen(
-                    role: .guest,
-                    hostName: hostName,
-                    invitationCode: invitationCode,
-                    players: players,
-                    onBack: { stage = .pickQuiz },
-                    onStart: {}
-                )
+            case .playing:
+                if let lobby = viewModel.lobby {
+                    // Guests pass nil: GameSessionViewModel loads the quiz from the lobby's quizID
+                    GameSessionView(privateLobby: lobby, quiz: viewModel.selectedQuiz)
+                }
+            }
+
+            if viewModel.isLoading {
+                CustomLoadingView()
             }
         }
+        .animation(.easeInOut(duration: 0.2), value: viewModel.stage)
+        .tint(theme.text)
         .sheet(isPresented: $showJoinSheet) {
-            JoinCodeCard { code in
-                onJoin(code)
-                showJoinSheet = false
-                stage = .guestLobby
+            JoinCodeCard(errorMessage: viewModel.errorMessage) { code in
+                if await viewModel.join(code: code, player: auth.player) {
+                    showJoinSheet = false
+                }
             }
-            .presentationDetents([.height(260)])
+            .presentationDetents([.height(300)])
+        }
+        .alert("Game closed", isPresented: $viewModel.gameWasClosed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("The host closed this game.")
+        }
+        .onDisappear {
+            Task { await viewModel.close() }
         }
     }
 }
+/*
+ HOW IT WORKS:
+ Only the quiz-picking stage lives inside a NavigationStack (categories → quiz list).
+ When a quiz is tapped, `pickPrivateGameQuiz` moves the flow to "invite friends", which
+ replaces the whole stack, so no pushed screens are left behind. Going back from the
+ invite screen starts again at the categories.
+ */
 
-// MARK: - 5. Screens
 
-// MARK: Pick quiz
-
-struct PickQuizScreen: View {
-    let quizzes: [Quiz]
-    var onSelect: (Quiz) -> Void
-    var onJoinTapped: () -> Void
-    var onBack: (() -> Void)? = nil
-    var onFilter: () -> Void = {}
-
-    @State private var searchText = ""
-
-    private var filteredQuizzes: [Quiz] {
-        guard !searchText.isEmpty else { return quizzes }
-        return quizzes.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
-    }
-
-    var body: some View {
-        PrivateGameScaffold(
-            title: PrivateGameTheme.title,
-            onBack: onBack,
-            trailing: AnyView(
-                Button(action: onFilter) {
-                    Image(systemName: "line.3.horizontal.decrease")
-                        .foregroundStyle(.primary)
-                        .frame(width: 40, height: 40)
-                        .background(Circle().fill(Color.gray.opacity(0.15)))
-                }
-            )
-        ) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(PrivateGameTheme.pickQuizLabel)
-                    .font(.caption.weight(.medium))
-
-                SearchField(text: $searchText, placeholder: PrivateGameTheme.searchPlaceholder)
-            }
-
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(filteredQuizzes) { quiz in
-                        QuizRow(quiz: quiz) { onSelect(quiz) }
-                    }
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text(PrivateGameTheme.orLabel)
-                    .font(.subheadline.weight(.semibold))
-                PrimaryButton(title: PrivateGameTheme.joinButton, action: onJoinTapped)
-                    .frame(maxWidth: .infinity)
-            }
-        }
-    }
-}
-
-// MARK: Invite friends
+// MARK: - Invite Friends
 
 struct InviteFriendsScreen: View {
-    let quiz: Quiz?
-    let friends: [Friend]
-    @Binding var selectedFriendIDs: Set<Friend.ID>
-    var onBack: () -> Void
-    var onInvite: () -> Void
+    @Environment(AuthViewModel.self) private var auth
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
+    let viewModel: PrivateGameConnectionViewModel
+
+    private var theme: AppTheme {
+        themeViewModel.selectedTheme
+    }
 
     var body: some View {
-        PrivateGameScaffold(title: PrivateGameTheme.title, onBack: onBack) {
+        VStack(spacing: 15) {
+            PlayHeader(title: "Private Game", onBack: viewModel.backToPickQuiz)
+
             VStack(alignment: .leading, spacing: 6) {
-                Text(PrivateGameTheme.quizLabel)
-                    .font(.caption.weight(.medium))
+                Text("Quiz")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(theme.bodyText)
 
-                SelectedQuizCard(quiz: quiz)
+                SelectedQuizCard(quiz: viewModel.selectedQuiz)
             }
+            .padding(.horizontal, 25)
 
-            Text(PrivateGameTheme.friendsLabel)
-                .font(.title3.weight(.semibold))
+            Text("Friends")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(theme.bodyText)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 25)
 
             ScrollView {
-                // Single row type, driven entirely by `friends`
                 LazyVStack(spacing: 8) {
-                    ForEach(friends) { friend in
-                        FriendRow(
+                    if viewModel.isLoadingFriends {
+                        ProgressView()
+                            .padding(.top, 30)
+                    } else if viewModel.friends.isEmpty {
+                        CategoryEmptyState(message: "No friends yet. You can still share the invitation code.")
+                    }
+
+                    ForEach(viewModel.friends) { friend in
+                        FriendInviteRow(
                             friend: friend,
-                            isSelected: selectedFriendIDs.contains(friend.id),
-                            onToggle: { toggle(friend) }
+                            isSelected: viewModel.selectedFriendIDs.contains(friend.id),
+                            onToggle: { viewModel.toggleFriend(friend.id) }
                         )
                     }
                 }
+                .padding(.horizontal, 25)
             }
 
-            PrimaryButton(title: PrivateGameTheme.inviteButton, action: onInvite)
+            if let errorMessage = viewModel.errorMessage {
+                Text(errorMessage)
+                    .font(.system(size: 14))
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 25)
+            }
+
+            CustomButton(title: "Invite", action: invite, width: 190)
+                .padding(.bottom, 20)
         }
+        .task { await viewModel.loadFriends(userID: auth.player?.id) }
     }
 
-    private func toggle(_ friend: Friend) {
-        if selectedFriendIDs.contains(friend.id) {
-            selectedFriendIDs.remove(friend.id)
-        } else {
-            selectedFriendIDs.insert(friend.id)
-        }
+    private func invite() {
+        Task { await viewModel.inviteAndCreateLobby(host: auth.player) }
     }
 }
+/*
+ HOW IT WORKS:
+ Friends come from FriendshipService.getFriends (players/{uid}.friends → publicProfiles).
+ Tapping a row ticks the checkbox. "Invite" works with zero friends selected too: the
+ lobby is still created and the code can be shared by hand.
+ */
 
-// MARK: Lobby (host + guest)
 
-struct LobbyScreen: View {
-    enum Role { case host, guest }
+// MARK: - Lobby (host + guest)
 
-    let role: Role
-    let hostName: String
-    let invitationCode: String
-    let players: [LobbyPlayer]
-    var onBack: () -> Void
-    var onStart: () -> Void
+struct PrivateLobbyScreen: View {
+    @Environment(AuthViewModel.self) private var auth
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
+    let viewModel: PrivateGameConnectionViewModel
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 3)
 
-    private var allPlayersJoined: Bool {
-        !players.isEmpty && players.allSatisfy { $0.status == .joined }
+    private var theme: AppTheme {
+        themeViewModel.selectedTheme
     }
 
-    var body: some View {
-        PrivateGameScaffold(title: PrivateGameTheme.title, onBack: onBack) {
-            if role == .guest {
-                HostHeader(name: hostName)
-            }
-
-            VStack(spacing: 6) {
-                Text(PrivateGameTheme.invitationLabel)
-                    .font(.title2)
-                Text(invitationCode)
-                    .font(.system(size: 36, weight: .semibold))
-                    .monospacedDigit()
-            }
-            .padding(.top, role == .host ? 12 : 0)
-
-            Text(PrivateGameTheme.playersLabel)
-                .font(.title2.weight(.semibold))
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            ScrollView {
-                LazyVGrid(columns: columns, spacing: 12) {
-                    ForEach(players) { player in
-                        PlayerAvatar(player: player)
-                    }
-                }
-            }
-
-            Text(role == .host ? PrivateGameTheme.hostWaitingText : PrivateGameTheme.guestWaitingText)
-                .font(.footnote)
-                .multilineTextAlignment(.center)
-
-            if role == .host {
-                PrimaryButton(
-                    title: PrivateGameTheme.startButton,
-                    isEnabled: allPlayersJoined,
-                    action: onStart
-                )
-            }
-        }
+    private var isHost: Bool {
+        viewModel.isHost(auth.player?.id)
     }
-}
-
-// MARK: Join with code (shown as a sheet)
-
-struct JoinCodeCard: View {
-    var onJoin: (String) -> Void
-    @State private var code = ""
-
-    var body: some View {
-        VStack(spacing: 20) {
-            Text(PrivateGameTheme.joinCodeTitle)
-                .font(.title3.weight(.medium))
-
-            TextField(PrivateGameTheme.joinCodePlaceholder, text: $code)
-                .keyboardType(.numberPad)
-                .padding(12)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(PrivateGameTheme.border, lineWidth: 1)
-                )
-
-            PrimaryButton(
-                title: PrivateGameTheme.joinButton,
-                isEnabled: !code.isEmpty,
-                action: { onJoin(code) }
-            )
-        }
-        .padding(24)
-    }
-}
-
-// MARK: - 6. Components
-
-/// Shared screen chrome: back button, centered title, optional trailing item, cream background.
-struct PrivateGameScaffold<Content: View>: View {
-    let title: String
-    var onBack: (() -> Void)? = nil
-    var trailing: AnyView? = nil
-    @ViewBuilder var content: Content
 
     var body: some View {
         VStack(spacing: 16) {
-            ZStack {
-                Text(title)
-                    .font(.title3.weight(.semibold))
+            PlayHeader(title: "Private Game", onBack: { Task { await viewModel.leaveLobby() } })
 
-                HStack {
-                    Button { onBack?() } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.title3)
-                            .foregroundStyle(.primary)
+            VStack(spacing: 16) {
+                // Guests see who is hosting
+                if !isHost, let host = viewModel.host {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Host:")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(theme.bodyText)
+
+                        PlayerAvatarView(profileImage: host.profileImage, size: 60)
+
+                        Text(host.username)
+                            .font(.system(size: 13))
+                            .foregroundStyle(theme.bodyText)
                     }
-                    .opacity(onBack == nil ? 0 : 1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
 
-                    Spacer()
-                    trailing
+                // Invitation code (tap to copy)
+                VStack(spacing: 6) {
+                    Text("Invitation Code:")
+                        .font(.system(size: 26))
+                        .foregroundStyle(theme.bodyText)
+
+                    Button {
+                        UIPasteboard.general.string = viewModel.lobby?.joinCode
+                    } label: {
+                        Text(viewModel.lobby?.joinCode ?? "------")
+                            .font(.system(size: 34, weight: .bold, design: .monospaced))
+                            .kerning(3)
+                            .foregroundStyle(theme.bodyText)
+                    }
+                    .accessibilityHint("Copies the invitation code")
+                }
+                .padding(.top, isHost ? 20 : 0)
+
+                Text("Players:")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(theme.bodyText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                ScrollView {
+                    LazyVGrid(columns: columns, spacing: 14) {
+                        ForEach(viewModel.lobbySlots) { slot in
+                            LobbyPlayerTile(slot: slot)
+                        }
+                    }
+                }
+
+                Text(isHost ? "waiting for your friends\nto join the game" : "Waiting for the Host to start\nthe game.")
+                    .font(.system(size: 14))
+                    .foregroundStyle(theme.bodyText)
+                    .multilineTextAlignment(.center)
+
+                if let errorMessage = viewModel.errorMessage {
+                    Text(errorMessage)
+                        .font(.system(size: 14))
+                        .foregroundStyle(.red)
+                        .multilineTextAlignment(.center)
+                }
+
+                if isHost {
+                    CustomButton(
+                        title: "Start",
+                        color: viewModel.canStart ? theme.primary : theme.secondaryText.opacity(0.2),
+                        textColor: viewModel.canStart ? theme.buttonText : theme.secondaryText,
+                        action: { Task { await viewModel.startGame() } },
+                        width: 190
+                    )
+                    .disabled(!viewModel.canStart)
                 }
             }
-
-            content
+            .padding(.horizontal, 25)
+            .padding(.bottom, 20)
         }
-        .padding(PrivateGameTheme.screenPadding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(PrivateGameTheme.background.ignoresSafeArea())
     }
 }
+/*
+ HOW IT WORKS:
+ Everything on this screen comes from the live lobby document:
+ - joined players get a green ✓ badge, invited friends who haven't joined yet a black − badge;
+ - "Start" (host only) turns on once at least 2 players are in the lobby;
+ - when the host starts, the view model switches every phone to GameSessionView.
+ */
 
-struct PrimaryButton: View {
-    let title: String
-    var isEnabled: Bool = true
-    let action: () -> Void
 
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.title3)
-                .foregroundStyle(isEnabled ? Color.white : Color.gray)
-                .frame(maxWidth: 220)
-                .padding(.vertical, 12)
-                .background(
-                    Capsule().fill(isEnabled ? PrivateGameTheme.accent : Color.gray.opacity(0.15))
-                )
-        }
-        .disabled(!isEnabled)
-        .frame(maxWidth: .infinity)
+// MARK: - Join With Code (sheet)
+
+struct JoinCodeCard: View {
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
+    var errorMessage: String?
+    var onJoin: (String) async -> Void
+
+    @State private var code = ""
+    @State private var isJoining = false
+
+    private var theme: AppTheme {
+        themeViewModel.selectedTheme
     }
-}
-
-struct SearchField: View {
-    @Binding var text: String
-    let placeholder: String
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-            TextField(placeholder, text: $text)
-                .font(.footnote)
-            Image(systemName: "mic.fill")
-        }
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: PrivateGameTheme.cornerRadius)
-                .fill(Color.gray.opacity(0.15))
-        )
-    }
-}
+        VStack(spacing: 20) {
+            Text("Enter Invitation code")
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(theme.bodyText)
 
-struct QuizRow: View {
-    let quiz: Quiz
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 0) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(quiz.name)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.primary)
-                        Text("Created by @\(quiz.ownerUsername)")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .foregroundStyle(.primary)
+            TextField("Write invitation code", text: $code)
+                .font(.system(size: 18, design: .monospaced))
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .foregroundStyle(theme.bodyText)
+                .padding(12)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(theme.secondaryText.opacity(0.5), lineWidth: 1)
                 }
-                .padding(.vertical, 10)
+                .onChange(of: code) { _, newValue in
+                    // Codes are 6 uppercase letters/numbers (PlayService.generateJoinCode)
+                    let cleaned = String(newValue.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(6))
+                    if cleaned != newValue { code = cleaned }
+                }
 
-                Divider()
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.system(size: 14))
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
             }
+
+            CustomButton(title: "Join Game", action: join, width: 190)
+                .opacity(code.count == 6 ? 1 : 0.45)
+                .disabled(code.count != 6 || isJoining)
         }
-        .buttonStyle(.plain)
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(theme.background.ignoresSafeArea())
+    }
+
+    private func join() {
+        isJoining = true
+        Task {
+            await onJoin(code)
+            isJoining = false
+        }
     }
 }
 
+
+// MARK: - Components
+
+// The chosen quiz, shown above the friends list
 struct SelectedQuizCard: View {
-    let quiz: Quiz?
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
+    let quiz: AdminQuizItem?
 
     var body: some View {
+        let theme = themeViewModel.selectedTheme
+
         VStack(alignment: .leading, spacing: 2) {
-            Text(quiz?.name ?? "No quiz selected")
-                .font(.subheadline.weight(.medium))
-            Text("Created by @\(quiz?.ownerUsername ?? "-")")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+            Text(quiz?.title ?? "No quiz selected")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(theme.bodyText)
+
+            if let quiz {
+                Text("\(quiz.category) · \(quiz.questionCount) question\(quiz.questionCount == 1 ? "" : "s")")
+                    .font(.system(size: 12))
+                    .foregroundStyle(theme.secondaryText)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(PrivateGameTheme.border, lineWidth: 1)
-        )
+        .padding(12)
+        .overlay {
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(theme.secondaryText.opacity(0.5), lineWidth: 1)
+        }
     }
 }
 
-struct FriendRow: View {
-    let friend: Friend
+// One friend with level + checkbox
+struct FriendInviteRow: View {
+    @Environment(ThemeViewModel.self) private var themeViewModel
+
+    let friend: PublicProfile
     let isSelected: Bool
     let onToggle: () -> Void
 
     var body: some View {
+        let theme = themeViewModel.selectedTheme
+
         Button(action: onToggle) {
             HStack(spacing: 10) {
-                AvatarCircle(size: PrivateGameTheme.friendAvatarSize, presenceDot: friend.isOnline)
+                PlayerAvatarView(profileImage: friend.profileImage, size: 40)
 
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(friend.name)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.primary)
+                    Text(friend.firstName.isEmpty ? friend.username : friend.firstName)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(theme.bodyText)
+
                     Text("@\(friend.username)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 11))
+                        .foregroundStyle(theme.secondaryText)
                 }
 
                 Spacer()
 
                 Text("Lvl. \(friend.level)")
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(theme.bodyText)
 
                 Image(systemName: isSelected ? "checkmark.square.fill" : "square")
-                    .font(.title3)
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 22))
+                    .foregroundStyle(theme.bodyText)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .overlay(
+            .contentShape(Rectangle())
+            .overlay {
                 RoundedRectangle(cornerRadius: 8)
-                    .stroke(PrivateGameTheme.border, lineWidth: 1)
-            )
+                    .stroke(theme.secondaryText.opacity(0.5), lineWidth: 1)
+            }
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
-/// Pink profile circle with an optional presence dot (friends list).
-struct AvatarCircle: View {
-    var size: CGFloat
-    var presenceDot: Bool = false
+// Lobby avatar with a joined (green ✓) / waiting (black −) badge
+struct LobbyPlayerTile: View {
+    @Environment(ThemeViewModel.self) private var themeViewModel
 
-    var body: some View {
-        Image(systemName: "person.circle.fill")
-            .resizable()
-            .scaledToFit()
-            .foregroundStyle(PrivateGameTheme.avatar)
-            .frame(width: size, height: size)
-            .overlay(alignment: .bottomTrailing) {
-                Circle()
-                    .fill(presenceDot ? Color.green : Color.gray)
-                    .frame(width: size * 0.25, height: size * 0.25)
-            }
-    }
-}
-
-/// Lobby avatar with a joined / waiting badge and the player's name underneath.
-struct PlayerAvatar: View {
-    let player: LobbyPlayer
-    var size: CGFloat = PrivateGameTheme.playerAvatarSize
+    let slot: PrivateGameConnectionViewModel.LobbySlot
+    var size: CGFloat = 80
 
     var body: some View {
         VStack(spacing: 4) {
-            Image(systemName: "person.circle.fill")
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(PrivateGameTheme.avatar)
-                .frame(width: size, height: size)
-                .overlay(alignment: .bottomTrailing) { badge }
+            PlayerAvatarView(profileImage: slot.profileImage, size: size)
+                .opacity(slot.hasJoined ? 1 : 0.6)
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: slot.hasJoined ? "checkmark" : "minus")
+                        .font(.system(size: size * 0.15, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: size * 0.28, height: size * 0.28)
+                        .background(Circle().fill(slot.hasJoined ? Color.green : Color.black))
+                }
 
-            Text(player.name)
-                .font(.subheadline)
+            Text(slot.username)
+                .font(.system(size: 16))
+                .foregroundStyle(themeViewModel.selectedTheme.bodyText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
-    }
-
-    private var badge: some View {
-        let isJoined = player.status == .joined
-        return Image(systemName: isJoined ? "checkmark" : "minus")
-            .font(.system(size: size * 0.16, weight: .bold))
-            .foregroundStyle(.white)
-            .frame(width: size * 0.28, height: size * 0.28)
-            .background(
-                Circle().fill(isJoined ? PrivateGameTheme.joinedBadge : PrivateGameTheme.waitingBadge)
-            )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(slot.username), \(slot.hasJoined ? "joined" : "invited")")
     }
 }
 
-struct HostHeader: View {
-    let name: String
+// Round profile picture from the asset catalog, with a fallback symbol
+struct PlayerAvatarView: View {
+    let profileImage: String
+    let size: CGFloat
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(PrivateGameTheme.hostLabel)
-                .font(.caption.weight(.medium))
-            AvatarCircle(size: PrivateGameTheme.hostAvatarSize)
-            Text(name)
-                .font(.caption)
+        Group {
+            if !profileImage.isEmpty, UIImage(named: profileImage) != nil {
+                Image(profileImage)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Image(systemName: "person.circle.fill")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(AppColors.darkPink)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
     }
 }
 
-// MARK: - 7. Previews
 
-#Preview("Flow") {
-    PrivateGameConnection()
-}
-
-#Preview("Pick quiz") {
-    PickQuizScreen(
-        quizzes: PrivateGameSampleData.quizzes,
-        onSelect: { _ in },
-        onJoinTapped: {}
-    )
-}
-
-#Preview("Invite friends") {
-    InviteFriendsScreen(
-        quiz: PrivateGameSampleData.quizzes.first,
-        friends: PrivateGameSampleData.friends,
-        selectedFriendIDs: .constant([]),
-        onBack: {},
-        onInvite: {}
-    )
-}
-
-#Preview("Host lobby") {
-    LobbyScreen(
-        role: .host,
-        hostName: "Yasmeen",
-        invitationCode: "3729921",
-        players: PrivateGameSampleData.players,
-        onBack: {},
-        onStart: {}
-    )
-}
-
-#Preview("Guest lobby") {
-    LobbyScreen(
-        role: .guest,
-        hostName: "Yasmeen",
-        invitationCode: "352352",
-        players: PrivateGameSampleData.players,
-        onBack: {},
-        onStart: {}
-    )
-}
-
-#Preview("Join code") {
-    JoinCodeCard { _ in }
+#Preview {
+    PlayFlowView(mode: .privateGame)
+        .environment(ThemeViewModel())
+        .environment(AuthViewModel())
 }
