@@ -34,7 +34,10 @@ class QuizService {
     // Saves a quiz to Firebase
     func saveQuiz(quiz: AdminQuizItem) async throws {
 
-        let data = try Firestore.Encoder().encode(quiz)
+        var data = try Firestore.Encoder().encode(quiz)
+
+        // Records when the admin created the quiz
+        data["createdAt"] = FieldValue.serverTimestamp()
 
         try await db.collection("quizzes")
             .document(quiz.id)
@@ -60,6 +63,69 @@ class QuizService {
         return try snapshot.documents.map { document in
             try document.data(as: AdminQuizItem.self)
         }
+    }
+    
+    // Retrieves quizzes and their filtering information
+    func getAdminQuizList() async throws -> (
+        quizzes: [AdminQuizItem],
+        playerQuizIDs: Set<String>,
+        dates: [String: Date]
+    ) {
+
+        // Retrieves all published quizzes
+        let snapshot = try await db.collection("quizzes")
+            .getDocuments()
+
+        // Retrieves quizzes that were approved from players
+        let approvedRequests = try await db
+            .collection("quizRequests")
+            .whereField("status", isEqualTo: "approved")
+            .getDocuments()
+
+        var quizzes: [AdminQuizItem] = []
+
+        var playerQuizIDs: Set<String> = []
+
+        var dates: [String: Date] = [:]
+
+        // Retrieves quiz information and creation dates
+        for document in snapshot.documents {
+
+            let quiz = try document.data(
+                as: AdminQuizItem.self
+            )
+
+            quizzes.append(quiz)
+
+            if let timestamp =
+                document.data()["createdAt"] as? Timestamp {
+
+                dates[quiz.id] = timestamp.dateValue()
+            }
+        }
+
+        // Identifies quizzes originally created by players
+        for document in approvedRequests.documents {
+
+            let data = document.data()
+
+            let quizID = document.documentID
+
+            playerQuizIDs.insert(quizID)
+
+            // Uses the original submission date for player quizzes
+            if dates[quizID] == nil,
+               let timestamp = data["submittedAt"] as? Timestamp {
+
+                dates[quizID] = timestamp.dateValue()
+            }
+        }
+
+        return (
+            quizzes: quizzes,
+            playerQuizIDs: playerQuizIDs,
+            dates: dates
+        )
     }
 
     // Deletes a quiz from Firebase

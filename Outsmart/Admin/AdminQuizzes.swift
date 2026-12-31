@@ -14,6 +14,18 @@ struct AdminQuizzes: View {
     
     //   Variables
     
+    // Controls the filter popup
+    @State private var showFilter = false
+
+    // Stores the selected filters
+    @State private var filters = AdminQuizFilters()
+
+    // Stores IDs of quizzes created by players
+    @State private var playerQuizIDs: Set<String> = []
+
+    // Stores quiz creation and submission dates
+    @State private var quizDates: [String: Date] = [:]
+    
     @State private var showCreatingQuiz = false
     
     @Environment(\.dismiss) private var dismiss
@@ -39,29 +51,46 @@ struct AdminQuizzes: View {
     
     //  Functions
     
-    // Retrieves quizzes from Firebase
+    // Retrieves quizzes and filter information from Firebase
     @MainActor
     private func loadQuizzes() async {
 
         do {
-            quizzes = try await quizService.getQuizzes()
+
+            let result = try await quizService.getAdminQuizList()
+
+            quizzes = result.quizzes
+
+            playerQuizIDs = result.playerQuizIDs
+
+            quizDates = result.dates
 
         } catch {
+
             errorMessage = error.localizedDescription
+
             showError = true
         }
     }
     
-    //   Returns quizzes matching the search text
-    private func searchQuizzes() -> [AdminQuizItem]{
-        
-        if searchText.isEmpty{
-            return quizzes
+    // Returns quizzes matching the search and selected filters
+    private func searchQuizzes() -> [AdminQuizItem] {
+
+        let query = searchText.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+
+        let searchedQuizzes = quizzes.filter { quiz in
+
+            query.isEmpty
+                || quiz.title.localizedCaseInsensitiveContains(query)
         }
-        
-        return quizzes.filter{
-            $0.title.localizedCaseInsensitiveContains(searchText)
-        }
+
+        return filters.apply(
+            to: searchedQuizzes,
+            playerQuizIDs: playerQuizIDs,
+            dates: quizDates
+        )
     }
     
     //   Returns to the Admin Homepage
@@ -114,10 +143,11 @@ struct AdminQuizzes: View {
            showCreatingQuiz = true
        }
 
-       // Opens the filter options
-       private func filterQuizzes() {
-           // Add filter functionality later
-       }
+    // Opens the filter popup
+    private func filterQuizzes() {
+
+        showFilter = true
+    }
 
     
     //   UI elements
@@ -218,17 +248,23 @@ struct AdminQuizzes: View {
                     Spacer()
                     
                     
-                    //   Filter button
-                    Button(action: filterQuizzes){
-                        
+                    // Opens the filter popup
+                    Button(action: filterQuizzes) {
+
                         Image(systemName: "line.3.horizontal.decrease")
                             .font(.system(size: 25))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(
+                                filters.isFiltering ? Color.white : Color.black
+                            )
                             .frame(width: 48, height: 48)
-                            .background(Color.gray.opacity(0.18))
+                            .background(
+                                filters.isFiltering
+                                    ? AppColors.darkRed
+                                    : Color.gray.opacity(0.18)
+                            )
                             .clipShape(Circle())
-                        
                     }
+                    .accessibilityLabel("Filter quizzes")
                 }
             }
             .padding(.horizontal, 10)
@@ -272,9 +308,20 @@ struct AdminQuizzes: View {
                 
                 VStack(spacing: 0){
                     
-                    ForEach(searchQuizzes()){ quiz in
-                        
-                        quizRow(quiz: quiz)
+                    if searchQuizzes().isEmpty {
+
+                        Text("No quizzes found.")
+                            .font(.system(size: 16))
+                            .foregroundStyle(.gray)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 40)
+
+                    } else {
+
+                        ForEach(searchQuizzes()) { quiz in
+
+                            quizRow(quiz: quiz)
+                        }
                     }
                 }
             }
@@ -342,14 +389,15 @@ struct AdminQuizzes: View {
         
         //  Delete confirmation
         
-        //   Prevents interaction with the page while a popup is open
+        // Prevents interaction with the quizzes page while a popup is open
+        .allowsHitTesting(
+            !showDeleteAlert && !showError && !showFilter
+        )
 
-        .allowsHitTesting(!showDeleteAlert && !showError)
-
-        //   Displays the custom popups
-
+        // Displays the custom popups
         .overlay {
 
+            // Delete confirmation popup
             if showDeleteAlert {
 
                 CustomPopup(
@@ -359,17 +407,24 @@ struct AdminQuizzes: View {
                     secondaryButtonText: "Cancel",
 
                     primaryAction: {
+
                         showDeleteAlert = false
+
                         deleteQuiz()
                     },
 
                     secondaryAction: {
+
                         showDeleteAlert = false
+
                         selectedQuiz = nil
                     }
                 )
 
-            } else if showError {
+            }
+
+            // Error popup
+            else if showError {
 
                 CustomPopup(
                     title: "Error",
@@ -377,7 +432,21 @@ struct AdminQuizzes: View {
                     primaryButtonText: "OK",
 
                     primaryAction: {
+
                         showError = false
+                    }
+                )
+
+            }
+
+            // Filter popup
+            else if showFilter {
+
+                AdminQuizFilterPopup(
+                    filters: $filters,
+                    onClose: {
+
+                        showFilter = false
                     }
                 )
             }
