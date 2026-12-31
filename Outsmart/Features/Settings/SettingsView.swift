@@ -117,7 +117,18 @@ struct SettingsView: View {
 
                         Divider()
 
-                        CustomRow(title: "Help & Support", icon: "questionmark.circle")
+                        NavigationLink {
+
+                            AdminFeedbackInboxView()
+                                .hideCustomTabBar()
+
+                        } label: {
+
+                            CustomRow(
+                                title: "Help & Support",
+                                icon: "questionmark.circle"
+                            )
+                        }
                     }
 
                     // Information

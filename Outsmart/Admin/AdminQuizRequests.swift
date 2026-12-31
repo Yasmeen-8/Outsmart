@@ -137,7 +137,8 @@ struct AdminQuizRequests: View {
     @MainActor
     private func reviewRequest(
         request: QuizRequest,
-        approve: Bool
+        approve: Bool,
+        rejectionReason: String = ""
     ) async {
 
         guard !isReviewing else {
@@ -161,22 +162,25 @@ struct AdminQuizRequests: View {
             } else {
 
                 try await QuizService().discardRequest(
-                    request: request
+                    request: request,
+                    reason: rejectionReason
                 )
             }
 
             // Removes the request from the pending list
             requests.removeAll {
+
                 $0.id == request.id
             }
 
             selectedRequest = nil
 
+            // Displays the result
             activeAlert = .message(
                 "Success",
                 approve
                 ? "Quiz has been approved and published."
-                : "Quiz has been discarded."
+                : "Quiz rejected. Feedback has been sent to the player."
             )
 
         } catch {
@@ -189,9 +193,7 @@ struct AdminQuizRequests: View {
     }
 
 
-    // Creates the confirmation and result alerts
-    //   Creates the confirmation and result popups
-
+    // Displays confirmation and result popups
     @ViewBuilder
     private func makePopup(
         _ item: QuizRequestAlert
@@ -199,39 +201,63 @@ struct AdminQuizRequests: View {
 
         switch item {
 
-        //   Approve or discard confirmation
-
         case .confirmation(let request, let approve):
 
-            CustomPopup(
-                title: approve ? "Approve Quiz" : "Discard Quiz",
+            // Approval confirmation
+            if approve {
 
-                message: approve
-                    ? "Are you sure you want to approve and publish this quiz?"
-                    : "Are you sure you want to discard this quiz?",
+                CustomPopup(
+                    title: "Approve Quiz",
+                    message: "Are you sure you want to approve and publish this quiz?",
+                    primaryButtonText: "Approve",
+                    secondaryButtonText: "Cancel",
 
-                primaryButtonText: approve ? "Approve" : "Discard",
-                secondaryButtonText: "Cancel",
+                    primaryAction: {
 
-                primaryAction: {
+                        activeAlert = nil
 
-                    activeAlert = nil
+                        Task {
 
-                    Task {
-                        await reviewRequest(
-                            request: request,
-                            approve: approve
-                        )
+                            await reviewRequest(
+                                request: request,
+                                approve: true
+                            )
+                        }
+                    },
+
+                    secondaryAction: {
+
+                        activeAlert = nil
                     }
-                },
+                )
 
-                secondaryAction: {
-                    activeAlert = nil
-                }
-            )
+            } else {
 
-        //   Success and error popups
+                // Rejection reason popup
+                QuizRejectionPopup(
 
+                    onConfirm: { reason in
+
+                        activeAlert = nil
+
+                        Task {
+
+                            await reviewRequest(
+                                request: request,
+                                approve: false,
+                                rejectionReason: reason
+                            )
+                        }
+                    },
+
+                    onCancel: {
+
+                        activeAlert = nil
+                    }
+                )
+            }
+
+        // Success and error popups
         case .message(let title, let message):
 
             CustomPopup(
@@ -240,6 +266,7 @@ struct AdminQuizRequests: View {
                 primaryButtonText: "OK",
 
                 primaryAction: {
+
                     activeAlert = nil
                 }
             )

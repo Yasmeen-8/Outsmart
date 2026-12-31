@@ -202,26 +202,67 @@ extension QuizService {
     }
 
 
-    // Rejects a quiz without publishing it
-    // Rejects a quiz without publishing it
-    func discardRequest(request: QuizRequest) async throws {
-        guard let adminID = Auth.auth().currentUser?.uid else {
-            throw NSError(domain: "QuizService", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Please log in first."
-            ])
-        }
-        let requestRef = db.collection("quizRequests").document(request.id)
-        let notification = try notificationService.prepareNotification(
-            recipientID: request.playerID,
-            senderID: adminID,
-            type: .adminMessage,
-            title: "Quiz Rejected",
-            message: "Your quiz \"\(String(request.quiz.title.prefix(100)))\" was not approved.",
-            relatedID: request.id
+    // Rejects a quiz and sends the reason to the player
+    func discardRequest(
+        request: QuizRequest,
+        reason: String
+    ) async throws {
+
+        let cleanReason = reason.trimmingCharacters(
+            in: .whitespacesAndNewlines
         )
+
+        guard !cleanReason.isEmpty,
+              cleanReason.count <= 2000 else {
+
+            throw NSError(
+                domain: "QuizService",
+                code: 1,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Please enter a valid rejection reason."
+                ]
+            )
+        }
+
+        // Selected quiz request
+        let requestRef = db.collection("quizRequests")
+            .document(request.id)
+
+        // Creates the feedback message
+        let feedback = AdminFeedbackMessage(
+            id: "quiz_\(request.id)",
+            kind: "quizRejection",
+            sourceID: request.id,
+            title: request.quiz.title,
+            message: cleanReason,
+            createdAt: Date()
+        )
+
+        // Player's feedback inbox
+        let feedbackRef = db.collection("players")
+            .document(request.playerID)
+            .collection("adminFeedback")
+            .document(feedback.id)
+
+        let data = try Firestore.Encoder().encode(
+            feedback
+        )
+
         let batch = db.batch()
-        batch.updateData(["status": "rejected"], forDocument: requestRef)
-        batch.setData(notification.data, forDocument: notification.reference)
+
+        // Rejects the quiz request
+        batch.updateData(
+            ["status": "rejected"],
+            forDocument: requestRef
+        )
+
+        // Sends the rejection reason to the player
+        batch.setData(
+            data,
+            forDocument: feedbackRef
+        )
+
         try await batch.commit()
     }
 }

@@ -334,18 +334,37 @@ final class SupportService {
                 ]
 
 
-                // Stores the admin's response and prepares a notification
+                // Stores the admin's response
                 if let cleanReply = cleanReply {
+
                     changes["adminReply"] = cleanReply
-                    let notification = try self.notificationService.prepareNotification(
-                        recipientID: report.playerID,
-                        senderID: adminID,
-                        type: .adminMessage,
-                        title: "Response to Your Report",
-                        message: String(cleanReply.prefix(450)),
-                        relatedID: report.id
+
+                    // Creates a feedback message for the player
+                    let feedback = AdminFeedbackMessage(
+                        id: "report_\(reportID)",
+                        kind: "reportReply",
+                        sourceID: reportID,
+                        title: report.category,
+                        message: cleanReply,
+                        createdAt: Date()
                     )
-                    transaction.setData(notification.data, forDocument: notification.reference)
+
+                    // References the player's feedback inbox
+                    let feedbackRef = self.db
+                        .collection("players")
+                        .document(report.playerID)
+                        .collection("adminFeedback")
+                        .document(feedback.id)
+
+                    let feedbackData = try Firestore.Encoder().encode(
+                        feedback
+                    )
+
+                    // Sends the feedback to the player
+                    transaction.setData(
+                        feedbackData,
+                        forDocument: feedbackRef
+                    )
                 }
 
 
