@@ -2,8 +2,6 @@
 //  ChooseCategoryView.swift
 //  Outsmart
 //
-//  "Choose a category to play" screen + the "Tell us your suggestion" popup.
-//
 
 import SwiftUI
 
@@ -14,10 +12,8 @@ struct ChooseCategoryView: View {
 
     let mode: PlayMode
 
-    // Private Game only: shows "Or: Join Game" under the categories
     var onJoinWithCode: (() -> Void)? = nil
 
-    // Reuses the admin's category view model: same "Categories" collection, same search
     @State private var viewModel = CategoryViewModel()
     @State private var showSuggestionPopup = false
     @State private var toastMessage: String?
@@ -37,7 +33,6 @@ struct ChooseCategoryView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 20) {
-                // Header
                 PlayHeader(title: mode == .privateGame ? "Private Game" : "Choose a category to play", onBack: closePlayFlow)
 
                 CategorySearchBar(text: $viewModel.searchText, placeholder: "Search a category")
@@ -51,7 +46,6 @@ struct ChooseCategoryView: View {
                         .padding(.horizontal, 25)
                 }
 
-                // Category grid
                 ScrollView {
                     if viewModel.filteredCategories.isEmpty && !viewModel.isLoading {
                         CategoryEmptyState(message: viewModel.searchText.isEmpty ? "No categories yet." : "No categories match your search.")
@@ -69,7 +63,6 @@ struct ChooseCategoryView: View {
                         .padding(.horizontal, 25)
                     }
 
-                    // "Missing a category? Let us know!"
                     HStack(spacing: 4) {
                         Text("Missing a category?")
                             .foregroundStyle(theme.bodyText)
@@ -83,7 +76,6 @@ struct ChooseCategoryView: View {
                     .padding(.vertical, 20)
                 }
 
-                // "Or: Join Game" (Private Game design)
                 if let onJoinWithCode {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Or:")
@@ -98,7 +90,6 @@ struct ChooseCategoryView: View {
                 }
             }
 
-            // Suggestion popup
             if showSuggestionPopup {
                 SuggestCategoryPopup(
                     onCancel: { showSuggestionPopup = false },
@@ -129,16 +120,7 @@ struct ChooseCategoryView: View {
         .onAppear { viewModel.startListeningToCategories() }
         .onDisappear { viewModel.stopListeningToCategories() }
     }
-    /*
-     HOW IT WORKS:
-     - `CategoryViewModel` (from AdminCategory.swift) listens live to the "Categories"
-       collection, so a category the admin adds or approves shows up instantly here.
-     - The search bar filters through `filteredCategories`, same as the admin page.
-     - Each card is a NavigationLink to the quiz list for that category; the play mode
-       is passed along so the preview later knows whether to matchmake or play solo.
-     */
 
-    // ⭐️ Saves the suggestion to "SuggestedCategories" with the player's username
     private func sendSuggestion(_ title: String) async -> Bool {
         let username = auth.player?.username ?? "unknown"
 
@@ -152,13 +134,7 @@ struct ChooseCategoryView: View {
             return false
         }
     }
-    /*
-     HOW IT WORKS:
-     The document gets `title` (what the player typed) and `username` (from the logged
-     in Player), which is exactly what the admin's "Category suggestions" page lists.
-     */
 
-    // Shows a short message at the bottom of the screen for 2 seconds
     private func showToast(_ message: String) {
         toastMessage = message
         Task {
@@ -168,10 +144,6 @@ struct ChooseCategoryView: View {
     }
 }
 
-
-// MARK: - Category Card
-
-// A category tile without the admin's Edit/Delete buttons
 struct PlayCategoryCard: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
 
@@ -203,16 +175,7 @@ struct PlayCategoryCard: View {
         .contentShape(RoundedRectangle(cornerRadius: 20))
     }
 }
-/*
- HOW IT WORKS:
- Same look as the admin's CategoryCard (icon from the category's SF Symbol name +
- title), reusing `CategoryIconView`, so both sides of the app stay consistent.
- */
 
-
-// MARK: - Suggestion Popup
-
-// "Tell us your suggestion" popup with a text field and Cancel / Send buttons
 struct SuggestCategoryPopup: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
 
@@ -278,17 +241,7 @@ struct SuggestCategoryPopup: View {
         }
     }
 }
-/*
- HOW IT WORKS:
- "Send" stays faded and disabled until something is typed (as in the design). The
- popup doesn't talk to Firestore itself; it hands the text to ChooseCategoryView,
- which saves it and closes the popup on success.
- */
 
-
-// MARK: - Shared Header
-
-// Back chevron + title used by the play screens
 struct PlayHeader<Trailing: View>: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
 
@@ -329,11 +282,6 @@ extension PlayHeader where Trailing == EmptyView {
         self.init(title: title, onBack: onBack) { EmptyView() }
     }
 }
-/*
- HOW IT WORKS:
- One header for every play screen so they all line up. `trailing` is optional, e.g.
- the quiz list puts its filter button there.
- */
 
 #Preview {
     NavigationStack {

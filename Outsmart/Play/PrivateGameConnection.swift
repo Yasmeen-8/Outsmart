@@ -2,22 +2,15 @@
 //  PrivateGameConnection.swift
 //  Outsmart
 //
-//  Private Game flow, opened from the "Private Game" button on the Home page:
-//  category → quiz → invite friends → lobby with invitation code → live game.
-//  Friends can also join with the invitation code ("Or: Join Game").
-//
 
 import SwiftUI
 import Observation
 import FirebaseFirestore
 
-// MARK: - View Model
-
 @MainActor
 @Observable
 final class PrivateGameConnectionViewModel {
 
-    // Which screen of the flow is showing
     enum Stage: Equatable {
         case pickQuiz
         case inviteFriends
@@ -25,7 +18,6 @@ final class PrivateGameConnectionViewModel {
         case playing
     }
 
-    // One avatar in the lobby grid (joined player, or invited friend who hasn't joined yet)
     struct LobbySlot: Identifiable, Hashable {
         let id: String
         let username: String
@@ -37,7 +29,6 @@ final class PrivateGameConnectionViewModel {
     private(set) var selectedQuiz: AdminQuizItem?
     private(set) var lobby: MatchLobby?
 
-    // Invite friends
     private(set) var friends: [PublicProfile] = []
     private(set) var isLoadingFriends = false
     private(set) var selectedFriendIDs: Set<String> = []
@@ -53,11 +44,7 @@ final class PrivateGameConnectionViewModel {
     @ObservationIgnored private var lobbyListener: ListenerRegistration?
     @ObservationIgnored private var myID: String?
 
-    // Smallest number of players (host included) before the host can press Start
     static let minimumPlayers = 2
-
-
-    // MARK: Derived values
 
     func isHost(_ playerID: String?) -> Bool {
         guard let lobby, let playerID else { return false }
@@ -69,7 +56,6 @@ final class PrivateGameConnectionViewModel {
         return lobby.players[lobby.hostID]
     }
 
-    // Joined players first (in the order they joined), then invited friends still on their way
     var lobbySlots: [LobbySlot] {
         guard let lobby else { return [] }
 
@@ -88,19 +74,12 @@ final class PrivateGameConnectionViewModel {
         (lobby?.players.count ?? 0) >= Self.minimumPlayers
     }
 
-
-    // MARK: Pick quiz
-
     func select(quiz: AdminQuizItem) {
         selectedQuiz = quiz
         errorMessage = nil
         stage = .inviteFriends
     }
 
-
-    // MARK: Invite friends
-
-    // Loads the player's friends (public profiles) once
     func loadFriends(userID: String?) async {
         guard let userID, friends.isEmpty, !isLoadingFriends else { return }
 
@@ -129,7 +108,6 @@ final class PrivateGameConnectionViewModel {
         stage = .pickQuiz
     }
 
-    // ⭐️ Creates the private lobby, then sends a game invite notification to every selected friend
     func inviteAndCreateLobby(host player: Player?) async {
         guard let player else {
             errorMessage = PlayError.notLoggedIn.localizedDescription
@@ -156,7 +134,6 @@ final class PrivateGameConnectionViewModel {
             errorMessage = nil
             enter(lobby)
 
-            // Invites are sent after the lobby exists, so the code in the message already works
             let code = lobby.joinCode ?? ""
             for friend in invited {
                 do {
@@ -177,20 +154,7 @@ final class PrivateGameConnectionViewModel {
             errorMessage = error.localizedDescription
         }
     }
-    /*
-     HOW IT WORKS:
-     1. `PlayService.createLobby(isPrivate: true)` saves a lobby in "lobbies" with a
-        6 character `joinCode` and no matchmaking timer.
-     2. Each selected friend gets a `gameInvite` notification (notifications collection)
-        with the code in the message and the lobby ID in `relatedID`.
-     3. The invited friends are remembered on the host's phone so the lobby can show
-        them with a "waiting" badge until they join.
-     */
 
-
-    // MARK: Join with code
-
-    // ⭐️ Joins a friend's private lobby with its invitation code. Returns true on success.
     func join(code: String, player: Player?) async -> Bool {
         guard let player else {
             errorMessage = PlayError.notLoggedIn.localizedDescription
@@ -216,9 +180,6 @@ final class PrivateGameConnectionViewModel {
         }
     }
 
-
-    // MARK: Lobby
-
     private func enter(_ lobby: MatchLobby) {
         self.lobby = lobby
         stage = .lobby
@@ -231,12 +192,10 @@ final class PrivateGameConnectionViewModel {
         }
     }
 
-    // ⭐️ Live lobby updates: players joining/leaving, host starting or closing the game
     private func handleLobbyUpdate(_ updatedLobby: MatchLobby?) {
         guard stage == .lobby else { return }
 
         guard let updatedLobby else {
-            // The host closed the lobby
             let wasHost = isHost(myID)
             resetToStart()
             gameWasClosed = !wasHost
@@ -250,14 +209,7 @@ final class PrivateGameConnectionViewModel {
             stage = .playing
         }
     }
-    /*
-     HOW IT WORKS:
-     As soon as the lobby turns "inProgress" (the host pressed Start) every phone stops
-     listening here and hands the lobby to GameSessionView, which runs the questions
-     exactly like a public multiplayer game.
-     */
 
-    // Host taps Start
     func startGame() async {
         guard let lobby, isHost(myID), canStart else { return }
 
@@ -268,7 +220,6 @@ final class PrivateGameConnectionViewModel {
         }
     }
 
-    // Back button in the lobby: the host closes the lobby, a guest just leaves it
     func leaveLobby() async {
         guard let lobby, let myID else {
             resetToStart()
@@ -284,7 +235,6 @@ final class PrivateGameConnectionViewModel {
         stage = wasHost ? .inviteFriends : .pickQuiz
     }
 
-    // Called when the whole flow is closed (leaves a lobby that is still waiting)
     func close() async {
         if stage == .lobby {
             await leaveLobby()
@@ -306,17 +256,13 @@ final class PrivateGameConnectionViewModel {
     }
 }
 
-
-// MARK: - Root View
-
-// Shown by PlayFlowView for `PlayMode.privateGame`
 struct PrivateGameConnection: View {
     @Environment(AuthViewModel.self) private var auth
     @Environment(ThemeViewModel.self) private var themeViewModel
 
     @State private var viewModel = PrivateGameConnectionViewModel()
     @State private var showJoinSheet = false
-    
+
     var initialJoinCode: String? = nil
     @State private var hasHandledInvitation = false
 
@@ -331,7 +277,6 @@ struct PrivateGameConnection: View {
 
             switch viewModel.stage {
             case .pickQuiz:
-                // ⭐️ Same category → quiz screens as Play Now / Play Solo
                 NavigationStack {
                     ChooseCategoryView(mode: .privateGame, onJoinWithCode: {
                         viewModel.errorMessage = nil
@@ -348,7 +293,6 @@ struct PrivateGameConnection: View {
 
             case .playing:
                 if let lobby = viewModel.lobby {
-                    // Guests pass nil: GameSessionViewModel loads the quiz from the lobby's quizID
                     GameSessionView(privateLobby: lobby, quiz: viewModel.selectedQuiz)
                 }
             }
@@ -388,16 +332,6 @@ struct PrivateGameConnection: View {
         }
     }
 }
-/*
- HOW IT WORKS:
- Only the quiz-picking stage lives inside a NavigationStack (categories → quiz list).
- When a quiz is tapped, `pickPrivateGameQuiz` moves the flow to "invite friends", which
- replaces the whole stack, so no pushed screens are left behind. Going back from the
- invite screen starts again at the categories.
- */
-
-
-// MARK: - Invite Friends
 
 struct InviteFriendsScreen: View {
     @Environment(AuthViewModel.self) private var auth
@@ -466,15 +400,6 @@ struct InviteFriendsScreen: View {
         Task { await viewModel.inviteAndCreateLobby(host: auth.player) }
     }
 }
-/*
- HOW IT WORKS:
- Friends come from FriendshipService.getFriends (players/{uid}.friends → publicProfiles).
- Tapping a row ticks the checkbox. "Invite" works with zero friends selected too: the
- lobby is still created and the code can be shared by hand.
- */
-
-
-// MARK: - Lobby (host + guest)
 
 struct PrivateLobbyScreen: View {
     @Environment(AuthViewModel.self) private var auth
@@ -497,7 +422,6 @@ struct PrivateLobbyScreen: View {
             PlayHeader(title: "Private Game", onBack: { Task { await viewModel.leaveLobby() } })
 
             VStack(spacing: 16) {
-                // Guests see who is hosting
                 if !isHost, let host = viewModel.host {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Host:")
@@ -513,7 +437,6 @@ struct PrivateLobbyScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                // Invitation code (tap to copy)
                 VStack(spacing: 6) {
                     Text("Invitation Code:")
                         .font(.system(size: 26))
@@ -572,16 +495,6 @@ struct PrivateLobbyScreen: View {
         }
     }
 }
-/*
- HOW IT WORKS:
- Everything on this screen comes from the live lobby document:
- - joined players get a green ✓ badge, invited friends who haven't joined yet a black − badge;
- - "Start" (host only) turns on once at least 2 players are in the lobby;
- - when the host starts, the view model switches every phone to GameSessionView.
- */
-
-
-// MARK: - Join With Code (sheet)
 
 struct JoinCodeCard: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
@@ -613,7 +526,6 @@ struct JoinCodeCard: View {
                         .stroke(theme.secondaryText.opacity(0.5), lineWidth: 1)
                 }
                 .onChange(of: code) { _, newValue in
-                    // Codes are 6 uppercase letters/numbers (PlayService.generateJoinCode)
                     let cleaned = String(newValue.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(6))
                     if cleaned != newValue { code = cleaned }
                 }
@@ -643,10 +555,6 @@ struct JoinCodeCard: View {
     }
 }
 
-
-// MARK: - Components
-
-// The chosen quiz, shown above the friends list
 struct SelectedQuizCard: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
 
@@ -675,7 +583,6 @@ struct SelectedQuizCard: View {
     }
 }
 
-// One friend with level + checkbox
 struct FriendInviteRow: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
 
@@ -723,7 +630,6 @@ struct FriendInviteRow: View {
     }
 }
 
-// Lobby avatar with a joined (green ✓) / waiting (black −) badge
 struct LobbyPlayerTile: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
 
@@ -753,7 +659,6 @@ struct LobbyPlayerTile: View {
     }
 }
 
-// Round profile picture from the asset catalog, with a fallback symbol
 struct PlayerAvatarView: View {
     let profileImage: String
     let size: CGFloat
@@ -776,7 +681,6 @@ struct PlayerAvatarView: View {
         .accessibilityHidden(true)
     }
 }
-
 
 #Preview {
     PlayFlowView(mode: .privateGame)

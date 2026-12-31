@@ -2,47 +2,38 @@
 //  TournamentsView.swift
 //  Outsmart
 //
-//  Tournaments flow, opened from the "Tournaments" button on the Home page:
-//  tournaments list → tournament details (+ rules) → "Joining Tournament..." lobby → live game.
-//
 
 import SwiftUI
 import Observation
 import FirebaseFirestore
 
-// MARK: - View Model
-
 @MainActor
 @Observable
 final class TournamentsViewModel {
 
-    // Which part of the flow is showing
     enum Stage: Equatable {
-        case browsing   // list / details / rules (inside a NavigationStack)
-        case joining    // "Joining Tournament..." lobby, waiting for the start time
-        case playing    // GameSessionView
+        case browsing
+        case joining
+        case playing
     }
 
     private(set) var stage: Stage = .browsing
 
-    // List
     private(set) var tournaments: [Tournament] = []
     private(set) var isLoadingList = true
 
-    // Details (cached per tournament ID)
     private(set) var quizzes: [String: AdminQuizItem] = [:]
     private(set) var participantCounts: [String: Int] = [:]
     private(set) var registeredIDs: Set<String> = []
 
-    // Lobby
     private(set) var activeTournament: Tournament?
     private(set) var activeQuiz: AdminQuizItem?
     private(set) var lobby: MatchLobby?
 
     private(set) var isWorking = false
-    var errorMessage: String?       // shown inline on the details page
+    var errorMessage: String?
     var infoMessage: String?
-    var lobbyErrorMessage: String?  // shown as an alert after leaving the lobby (join failed, cancelled)
+    var lobbyErrorMessage: String?
 
     @ObservationIgnored private let service = TournamentService()
     @ObservationIgnored private var listListener: ListenerRegistration?
@@ -50,11 +41,7 @@ final class TournamentsViewModel {
     @ObservationIgnored private var startTask: Task<Void, Never>?
     @ObservationIgnored private var myID: String?
 
-    // How long phones keep trying to start the lobby after the start time (bad network, etc.)
     private let startGracePeriod: TimeInterval = 30
-
-
-    // MARK: List
 
     func live(at date: Date) -> [Tournament] {
         tournaments.filter {
@@ -83,10 +70,6 @@ final class TournamentsViewModel {
         listListener = nil
     }
 
-
-    // MARK: Details
-
-    // ⭐️ Loads the quiz (for the question count), the player's registration and the number of players
     func loadDetails(for tournament: Tournament, playerID: String?) async {
         errorMessage = nil
         infoMessage = nil
@@ -118,7 +101,6 @@ final class TournamentsViewModel {
         registeredIDs.contains(tournament.id)
     }
 
-    // ⭐️ "Participate": registers the player, and goes straight into the lobby if it is open
     func participate(in tournament: Tournament, player: Player?) async {
         guard let player else {
             errorMessage = PlayError.notLoggedIn.localizedDescription
@@ -148,15 +130,7 @@ final class TournamentsViewModel {
             errorMessage = error.localizedDescription
         }
     }
-    /*
-     HOW IT WORKS:
-     1. The player is saved in tournaments/{id}/participants/{uid} (only once).
-     2. If the start is still far away, they get a "You're registered" message and can
-        come back later. The button turns into "Join Lobby" once the lobby opens.
-     3. Inside the lobby window they go straight to the "Joining Tournament..." screen.
-     */
 
-    // Leaves a tournament the player registered for (before it starts)
     func withdraw(from tournament: Tournament, playerID: String?) async {
         guard let playerID else { return }
 
@@ -169,9 +143,6 @@ final class TournamentsViewModel {
             errorMessage = error.localizedDescription
         }
     }
-
-
-    // MARK: Lobby
 
     private func enterLobby(tournament: Tournament, player: MatchPlayer) async {
         activeTournament = tournament
@@ -191,7 +162,6 @@ final class TournamentsViewModel {
 
             let joined = try await service.joinLobby(tournament: tournament, quiz: quiz, player: player)
             guard stage == .joining else {
-                // The player pressed Leave while joining
                 try? await service.leaveLobby(tournament: tournament, playerID: player.id)
                 return
             }
@@ -212,11 +182,9 @@ final class TournamentsViewModel {
         }
     }
 
-    // Live lobby updates: players joining/leaving, the lobby starting
     private func handleLobbyUpdate(_ updatedLobby: MatchLobby?) {
         guard stage == .joining else { return }
 
-        // Deleted while waiting: only happens when everyone left
         guard let updatedLobby else { return }
 
         lobby = updatedLobby
@@ -226,7 +194,6 @@ final class TournamentsViewModel {
         }
     }
 
-    // ⭐️ Every second: when the start time arrives, try to start the lobby
     private func startCountdown(for tournament: Tournament) {
         startTask?.cancel()
 
@@ -244,7 +211,6 @@ final class TournamentsViewModel {
                         }
                         return
                     } catch {
-                        // Network problem: keep trying for a little while
                         print("❌ Tournaments – starting the lobby failed: \(error)")
                         if now.timeIntervalSince(tournament.startsAt) > self.startGracePeriod {
                             await self.cancelTournament(reason: error)
@@ -257,13 +223,6 @@ final class TournamentsViewModel {
             }
         }
     }
-    /*
-     HOW IT WORKS:
-     Every phone in the lobby counts down to the same `startsAt` saved in the tournament.
-     At zero each phone calls `startLobby`; the transaction makes sure the lobby flips to
-     "inProgress" once, and the lobby listener moves any phone that was a bit late.
-     If fewer than `minPlayers` joined, every phone leaves and shows a "cancelled" message.
-     */
 
     private func startPlaying() {
         guard stage == .joining, lobby != nil, activeQuiz != nil else { return }
@@ -278,7 +237,6 @@ final class TournamentsViewModel {
         lobbyErrorMessage = reason.localizedDescription
     }
 
-    // "Leave" in the lobby
     func leaveLobby() async {
         let tournament = activeTournament
         let playerID = myID
@@ -291,7 +249,6 @@ final class TournamentsViewModel {
         }
     }
 
-    // Called when the whole flow is closed
     func close() async {
         if stage == .joining {
             await leaveLobby()
@@ -309,10 +266,6 @@ final class TournamentsViewModel {
     }
 }
 
-
-// MARK: - Root View
-
-// Shown by PlayFlowView for `PlayMode.tournament`
 struct TournamentsView: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
 
@@ -363,7 +316,6 @@ struct TournamentsView: View {
         }
     }
 
-    // Errors from the lobby (join failed, not enough players → cancelled)
     private var lobbyErrorBinding: Binding<Bool> {
         Binding(
             get: { viewModel.lobbyErrorMessage != nil },
@@ -371,21 +323,10 @@ struct TournamentsView: View {
         )
     }
 }
-/*
- HOW IT WORKS:
- Same structure as the Private Game: only the browsing part lives inside a
- NavigationStack (list → details → rules). Joining a lobby replaces the whole stack
- with the "Joining Tournament..." screen, and when the tournament starts that is
- replaced by GameSessionView, which runs the questions like every multiplayer game.
- */
 
-// Pushes the rules page from the "?" button
 struct TournamentRulesRoute: Hashable {
     let tournament: Tournament
 }
-
-
-// MARK: - Tournaments List
 
 struct TournamentListScreen: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
@@ -401,7 +342,6 @@ struct TournamentListScreen: View {
         VStack(spacing: 0) {
             PlayHeader(title: "Tournaments", onBack: closePlayFlow)
 
-            // Refreshes every second so countdowns tick and cards move from Upcoming to Live
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
@@ -464,10 +404,6 @@ struct TournamentListScreen: View {
     }
 }
 
-
-// MARK: - Cards
-
-// Blue card with the countdown to the start ("time left")
 struct LiveTournamentCard: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
 
@@ -513,7 +449,6 @@ struct LiveTournamentCard: View {
     }
 }
 
-// Faded locked card ("Coming Soon")
 struct UpcomingTournamentCard: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
 
@@ -548,9 +483,6 @@ struct UpcomingTournamentCard: View {
         .accessibilityElement(children: .combine)
     }
 }
-
-
-// MARK: - Tournament Details
 
 struct TournamentDetailsScreen: View {
     @Environment(AuthViewModel.self) private var auth
@@ -610,7 +542,6 @@ struct TournamentDetailsScreen: View {
         .task { await viewModel.loadDetails(for: tournament, playerID: auth.player?.id) }
     }
 
-    // Category, questions, timer, rewards, start time and players
     private func infoRows(now: Date) -> some View {
         let quiz = viewModel.quizzes[tournament.id]
         let category = tournament.category.isEmpty ? (quiz?.category ?? "") : tournament.category
@@ -663,7 +594,6 @@ struct TournamentDetailsScreen: View {
         }
     }
 
-    // ⭐️ The button changes with the schedule and the player's registration
     @ViewBuilder
     private func actionButton(now: Date) -> some View {
         let status = tournament.status(at: now)
@@ -722,16 +652,7 @@ struct TournamentDetailsScreen: View {
         Task { await viewModel.participate(in: tournament, player: auth.player) }
     }
 }
-/*
- HOW IT WORKS:
- The page refreshes every second (TimelineView) so the button follows the schedule:
- - before the lobby opens: "Participate" registers, then "Registered ✓" + countdown;
- - inside the lobby window: "Participate" / "Join Lobby" opens the waiting lobby;
- - after the start: nobody can join anymore.
- The question count comes from the quiz itself (quizzes/{quizID}).
- */
 
-// Icon + text row on the details page
 struct TournamentInfoRow: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
 
@@ -753,9 +674,6 @@ struct TournamentInfoRow: View {
         }
     }
 }
-
-
-// MARK: - Rules
 
 struct TournamentRulesScreen: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
@@ -798,9 +716,6 @@ struct TournamentRulesScreen: View {
     }
 }
 
-
-// MARK: - Joining Tournament (lobby)
-
 struct TournamentLobbyScreen: View {
     @Environment(ThemeViewModel.self) private var themeViewModel
 
@@ -827,7 +742,6 @@ struct TournamentLobbyScreen: View {
                 .font(.system(size: 30, weight: .bold))
                 .foregroundStyle(theme.bodyText)
 
-            // Live lobby info once the player is inside
             if let tournament = viewModel.activeTournament, let lobby = viewModel.lobby {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     VStack(spacing: 8) {
@@ -864,14 +778,6 @@ struct TournamentLobbyScreen: View {
         .onAppear { isRotated = true }
     }
 }
-/*
- HOW IT WORKS:
- The hourglass shows straight away while the lobby is being joined. Once inside, the
- player count updates live from the lobby listener and the countdown ticks to the
- tournament's start time. Leaving removes the player from the lobby (they stay
- registered, so they can join again before the start).
- */
-
 
 #Preview {
     PlayFlowView(mode: .tournament)
