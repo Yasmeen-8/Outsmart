@@ -47,6 +47,8 @@ class AuthViewModel {
                     return
                 }
 
+                Task { await syncProgress() }
+
                 print("Player login successful")
             } else {
                 try authService.signOut()
@@ -149,6 +151,7 @@ class AuthViewModel {
                 }
 
                 userID = uid
+                Task { await syncProgress() }
 
             } else {
                 try authService.signOut()
@@ -242,6 +245,40 @@ class AuthViewModel {
         }
     }
     
+    // Recalculates points, level and XP from game history, saves them to the
+    // player's document and updates the signed-in player so the UI refreshes.
+    // Includes games played before progress was stored on the account.
+    func syncProgress() async {
+        guard let playerID = player?.id else { return }
+
+        let historyService = HistoryService()
+
+        // 1. Calculate from history and show it right away, so the profile always
+        //    matches Statistics, even if saving below fails.
+        let progress: PlayerProgress
+        do {
+            progress = try await historyService.calculateProgress(userID: playerID)
+        } catch {
+            print("❌ Player history could not be loaded: \(error)")
+            return
+        }
+
+        if player?.id == playerID {
+            player?.points = progress.points
+            player?.level = progress.level
+            player?.xp = progress.xp
+        }
+
+        // 2. Save to players/{id} and publicProfiles/{id}.
+        do {
+            try await historyService.saveProgress(progress, userID: playerID)
+        } catch {
+            // Usually means the Firestore security rules don't allow the player to
+            // update their own points / level / xp fields.
+            print("❌ Player progress could not be saved: \(error)")
+        }
+    }
+
     func syncEmail() async {
         guard let player = player else {
             return

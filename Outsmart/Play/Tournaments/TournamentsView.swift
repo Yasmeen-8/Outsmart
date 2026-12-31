@@ -29,6 +29,7 @@ final class TournamentsViewModel {
     private(set) var activeTournament: Tournament?
     private(set) var activeQuiz: AdminQuizItem?
     private(set) var lobby: MatchLobby?
+    private(set) var isLateEntry = false
 
     private(set) var isWorking = false
     var errorMessage: String?
@@ -120,7 +121,9 @@ final class TournamentsViewModel {
                 participantCounts[tournament.id, default: 0] += 1
             }
 
-            if tournament.isLobbyOpen() {
+            if tournament.canJoinLate() {
+                await joinLate(tournament: tournament, playerID: me.id)
+            } else if tournament.isLobbyOpen() {
                 await enterLobby(tournament: tournament, player: me)
             } else {
                 infoMessage = "You're registered! The lobby opens \(tournament.lobbyOpensAt.formatted(date: .abbreviated, time: .shortened))."
@@ -144,7 +147,35 @@ final class TournamentsViewModel {
         }
     }
 
+    /// The tournament is already running, so skip the lobby and play straight away.
+    private func joinLate(tournament: Tournament, playerID: String) async {
+        do {
+            if try await service.hasResult(tournamentID: tournament.id, playerID: playerID) {
+                throw TournamentError.alreadyPlayed
+            }
+
+            let quiz: AdminQuizItem
+            if let cached = quizzes[tournament.id] {
+                quiz = cached
+            } else {
+                quiz = try await service.fetchQuiz(for: tournament)
+                quizzes[tournament.id] = quiz
+            }
+
+            activeTournament = tournament
+            activeQuiz = quiz
+            lobby = nil
+            myID = playerID
+            isLateEntry = true
+            stage = .playing
+        } catch {
+            print("❌ Tournaments – joining late failed: \(error)")
+            errorMessage = error.localizedDescription
+        }
+    }
+
     private func enterLobby(tournament: Tournament, player: MatchPlayer) async {
+        isLateEntry = false
         activeTournament = tournament
         lobby = nil
         myID = player.id
@@ -296,10 +327,12 @@ struct TournamentsView: View {
                 TournamentLobbyScreen(viewModel: viewModel)
 
             case .playing:
-                if let tournament = viewModel.activeTournament,
-                   let lobby = viewModel.lobby,
-                   let quiz = viewModel.activeQuiz {
-                    GameSessionView(tournament: tournament, lobby: lobby, quiz: quiz)
+                if let tournament = viewModel.activeTournament, let quiz = viewModel.activeQuiz {
+                    if viewModel.isLateEntry {
+                        GameSessionView(lateTournament: tournament, quiz: quiz)
+                    } else if let lobby = viewModel.lobby {
+                        GameSessionView(tournament: tournament, lobby: lobby, quiz: quiz)
+                    }
                 }
             }
         }
@@ -428,6 +461,10 @@ struct LiveTournamentCard: View {
             if hasStarted {
                 Text("In progress")
                     .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(theme.text)
+
+                Text("Tap to join")
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(theme.text)
             } else {
                 Text("time left:")
@@ -626,8 +663,17 @@ struct TournamentDetailsScreen: View {
             case .comingSoon:
                 disabledButton("Coming Soon")
 
-            case .started, .ended:
-                disabledButton("Already Started")
+            case .started:
+                CustomButton(title: "Join Now", action: participate, width: 190)
+                    .disabled(viewModel.isWorking)
+                Text("Tournament in progress · ends in \(Tournament.countdownText(until: tournament.effectiveEndsAt, from: now))")
+                    .font(.system(size: 14))
+                    .monospacedDigit()
+                    .foregroundStyle(theme.secondaryText)
+                    .multilineTextAlignment(.center)
+
+            case .ended:
+                disabledButton("Ended")
             }
 
             if viewModel.isWorking {

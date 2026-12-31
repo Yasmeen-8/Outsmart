@@ -32,7 +32,7 @@ struct LeaderboardView: View {
                     CustomButton(title: "Retry") {
                         guard let userID = auth.userID else { return }
                         Task {
-                            await viewModel.loadLeaderboard(userID: userID)
+                            await viewModel.loadLeaderboard(userID: userID, currentPlayer: auth.player)
                         }
                     }
                 }
@@ -41,11 +41,19 @@ struct LeaderboardView: View {
             }
         }
         .adaptiveContent(maxWidth: AdaptiveLayout.wideContentMaxWidth)
-        .task(id: auth.userID) {
+        // Reload when the user changes, when their points change (e.g. after finishing a quiz),
+        // or when their friends list changes.
+        .task(id: LeaderboardReloadKey(userID: auth.userID, points: auth.player?.points, friends: auth.player?.friends)) {
             guard let userID = auth.userID else { return }
-            await viewModel.loadLeaderboard(userID: userID)
+            await viewModel.loadLeaderboard(userID: userID, currentPlayer: auth.player)
         }
     }
+}
+
+private struct LeaderboardReloadKey: Equatable {
+    let userID: String?
+    let points: Int?
+    let friends: [String]?
 }
 
 struct LeaderboardContent: View {

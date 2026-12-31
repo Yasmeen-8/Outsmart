@@ -309,7 +309,11 @@ class FriendshipService {
         for friendID in friendIDs {
             let document = try await db.collection("publicProfiles").document(friendID).getDocument()
 
-            let profile = try document.data(as: PublicProfile.self)
+            // Skip friends whose public profile is missing or can't be decoded,
+            // so one bad document doesn't break the whole friends list / leaderboard.
+            guard document.exists, let profile = try? document.data(as: PublicProfile.self) else {
+                continue
+            }
 
             friends.append(profile)
         }

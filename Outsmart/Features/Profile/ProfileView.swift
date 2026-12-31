@@ -74,19 +74,35 @@ struct ProfileView: View {
                         // Level and XP
                         VStack(spacing: 10) {
                             HStack {
-                                Text("Level 0")
+                                Text("Level \(player.level)")
 
                                 Spacer()
 
-                                Text("50/100 XP")
+                                Text("\(player.xp)/\(PlayerProgress.xpPerLevel) XP")
                             }
                             .font(.system(size: 17))
                             .fontWeight(.semibold)
                             .foregroundStyle(theme.bodyText)
 
-                            ProgressView(value: 50, total: 100)
+                            ProgressView(value: Double(min(max(player.xp, 0), PlayerProgress.xpPerLevel)), total: Double(PlayerProgress.xpPerLevel))
                                 .tint(AppColors.lightBlue)
                                 .scaleEffect(x: 1, y: 2)
+
+                            // Total points (lifetime score, same as Statistics and the leaderboard)
+                            HStack(spacing: 6) {
+                                Image(systemName: "star.fill")
+                                    .foregroundStyle(AppColors.lightRed)
+
+                                Text("Total Points")
+
+                                Spacer()
+
+                                Text("\(player.points) pts")
+                                    .fontWeight(.bold)
+                            }
+                            .font(.system(size: 17))
+                            .foregroundStyle(theme.bodyText)
+                            .padding(.top, 4)
                         }
 
                         // Unlocked badges
@@ -169,7 +185,7 @@ struct ProfileView: View {
 #Preview {
     let auth = AuthViewModel()
 
-    auth.player = Player(id: "test123", username: "Zahraa123", firstName: "Zahraa", lastName: "Ahmed", email: "test@example.com", profileImage: "avatar_01", bio: "I love quizzes!")
+    auth.player = Player(id: "test123", username: "Zahraa123", firstName: "Zahraa", lastName: "Ahmed", email: "test@example.com", profileImage: "avatar_01", bio: "I love quizzes!", level: 3, points: 280, xp: 80)
 
     return ProfileView()
         .environment(auth)

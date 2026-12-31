@@ -38,4 +38,35 @@ class HistoryService {
             try? document.data(as: GameRecord.self)
         }
     }
+
+    // Recalculates the player's points, level and XP from their game history and saves them.
+    // Total points = sum of every game's score (same number the Statistics page shows),
+    // and every point earned counts as 1 XP towards the next level.
+    // Calculates progress from history without saving anything (same source as Statistics).
+    func calculateProgress(userID: String) async throws -> PlayerProgress {
+        let records = try await fetchHistory(userID: userID)
+        let totalPoints = records.reduce(0) { total, record in total + record.score }
+        return PlayerProgress(totalPoints: totalPoints)
+    }
+
+    // Saves already-calculated progress to Firestore.
+    func saveProgress(_ progress: PlayerProgress, userID: String) async throws {
+        // 1. The player's main document (players/{userID}) — this is the source of truth.
+        try await db.collection("players").document(userID).updateData([
+            "points": progress.points,
+            "level": progress.level,
+            "xp": progress.xp
+        ])
+
+        // 2. Public copy for friends' leaderboards. Saved separately so a problem here
+        //    never stops the player's own document from updating.
+        do {
+            try await db.collection("publicProfiles").document(userID).setData([
+                "points": progress.points,
+                "level": progress.level
+            ], merge: true)
+        } catch {
+            print("❌ Public profile points could not be updated: \(error)")
+        }
+    }
 }

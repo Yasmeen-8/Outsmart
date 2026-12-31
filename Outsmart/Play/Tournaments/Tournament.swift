@@ -132,6 +132,12 @@ extension Tournament {
         date >= lobbyOpensAt && date < startsAt
     }
 
+    /// Players can still join after the start time, as long as the tournament hasn't ended.
+    /// Late joiners play the tournament quiz on their own and are ranked against the saved results.
+    func canJoinLate(at date: Date = Date()) -> Bool {
+        status(at: date) == .started
+    }
+
     func earnsReward(placement: Int?) -> Bool {
         guard rewardBadgeID != nil || rewardProfileImage != nil else { return false }
         guard rewardTopPlaces > 0 else { return true }

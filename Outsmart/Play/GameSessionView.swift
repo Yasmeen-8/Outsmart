@@ -25,6 +25,10 @@ struct GameSessionView: View {
         _viewModel = State(initialValue: GameSessionViewModel(tournament: tournament, lobby: lobby, quiz: quiz))
     }
 
+    init(lateTournament tournament: Tournament, quiz: AdminQuizItem) {
+        _viewModel = State(initialValue: GameSessionViewModel(lateTournament: tournament, quiz: quiz))
+    }
+
     private var theme: AppTheme {
         themeViewModel.selectedTheme
     }

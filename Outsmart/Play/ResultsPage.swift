@@ -40,7 +40,7 @@ struct ResultsPage: View {
                         sectionTitle("Standings")
                         LeaderboardContent(entries: multiplayerEntries, currentUserID: currentUserID)
                     } else {
-                        sectionTitle("Solo Leaderboard")
+                        sectionTitle(viewModel.isLateTournamentEntry ? "Tournament Leaderboard" : "Solo Leaderboard")
                         if viewModel.isLoadingLeaderboard {
                             ProgressView()
                                 .tint(theme.text)

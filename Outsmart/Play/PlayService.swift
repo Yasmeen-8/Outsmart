@@ -348,13 +348,6 @@ class PlayService {
         return snapshot.documents.compactMap { try? $0.data(as: SoloScore.self) }
     }
 
-    func addXP(playerID: String, amount: Int) async throws {
-        guard amount > 0 else { return }
-
-        try await db.collection(playersCollection).document(playerID).updateData([
-            "xp": FieldValue.increment(Int64(amount))
-        ])
-    }
 
     static func generateJoinCode() -> String {
         let characters = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")

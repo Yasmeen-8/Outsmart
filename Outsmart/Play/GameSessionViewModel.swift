@@ -42,6 +42,8 @@ final class GameSessionViewModel {
     private(set) var soloLeaderboard: [SoloScore] = []
     private(set) var isLoadingLeaderboard = false
     private(set) var earnedTournamentReward = false
+    private(set) var isLateTournamentEntry = false
+    private(set) var latePlacement: Int?
 
     @ObservationIgnored private let service = PlayService()
     @ObservationIgnored private let historyService = HistoryService()
@@ -77,6 +79,7 @@ final class GameSessionViewModel {
     var myPlayerID: String? { me?.id }
 
     var placement: Int? {
+        if isLateTournamentEntry { return latePlacement }
         guard isMultiplayer, let me else { return nil }
         return finalStandings.firstIndex { $0.id == me.id }.map { $0 + 1 }
     }
@@ -97,6 +100,15 @@ final class GameSessionViewModel {
         self.quiz = quiz
         self.presetLobby = lobby
         self.tournament = tournament
+    }
+
+    /// Joining a tournament that's already running: the player plays the quiz on their own
+    /// (no shared lobby) and is ranked against the tournament's saved results.
+    init(lateTournament tournament: Tournament, quiz: AdminQuizItem) {
+        self.mode = .tournament
+        self.quiz = quiz
+        self.tournament = tournament
+        self.isLateTournamentEntry = true
     }
 
     func start(auth: AuthViewModel) async {
@@ -129,6 +141,9 @@ final class GameSessionViewModel {
             case .random:
                 let lobby = try await service.joinRandomLobby(player: matchPlayer)
                 try await enterLobby(lobby)
+
+            case .tournament where isLateTournamentEntry:
+                await startSolo()
 
             case .privateGame, .tournament:
                 throw PlayError.lobbyNotFound
@@ -398,9 +413,6 @@ final class GameSessionViewModel {
         finalStandings = lobby?.standings ?? []
         phase = .results
 
-        try? await service.addXP(playerID: me.id, amount: score)
-        auth?.player?.xp += score
-
         let record = GameRecord(
             quizTitle: quiz.title,
             category: quiz.category,
@@ -413,16 +425,38 @@ final class GameSessionViewModel {
         )
         do {
             try await historyService.saveGame(record, userID: me.id)
+            // Recalculate points / level / XP from history and save them to players/{id},
+            // so the profile, leaderboard and Statistics all show the same numbers.
+            await auth?.syncProgress()
         } catch {
             print("❌ History could not be saved: \(error)")
         }
 
         if let tournament {
+            if isLateTournamentEntry {
+                // Rank late joiners against everyone who already finished the tournament.
+                latePlacement = try? await TournamentService()
+                    .placement(for: score, tournamentID: tournament.id, excluding: me.id)
+            }
             await saveTournamentResult(tournament: tournament, me: me)
         }
 
         if let lobby {
             try? await service.finishLobby(id: lobby.id)
+        } else if isLateTournamentEntry, let tournament {
+            isLoadingLeaderboard = true
+            let results = (try? await TournamentService().fetchResults(tournamentID: tournament.id)) ?? []
+            soloLeaderboard = results.map {
+                SoloScore(
+                    id: $0.id,
+                    username: $0.username,
+                    profileImage: $0.profileImage,
+                    score: $0.score,
+                    correctAnswers: $0.correctAnswers,
+                    totalQuestions: $0.totalQuestions
+                )
+            }
+            isLoadingLeaderboard = false
         } else {
             let soloScore = SoloScore(
                 id: me.id,

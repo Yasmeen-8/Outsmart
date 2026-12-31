@@ -12,6 +12,8 @@ nonisolated enum TournamentError: LocalizedError {
     case alreadyStarted
     case full
     case notEnoughPlayers
+    case ended
+    case alreadyPlayed
 
     var errorDescription: String? {
         switch self {
@@ -25,6 +27,10 @@ nonisolated enum TournamentError: LocalizedError {
             return "This tournament is full."
         case .notEnoughPlayers:
             return "Not enough players joined, so the tournament was cancelled."
+        case .ended:
+            return "This tournament has ended."
+        case .alreadyPlayed:
+            return "You've already played in this tournament."
         }
     }
 }
@@ -88,8 +94,13 @@ class TournamentService {
     }
 
     func register(tournament: Tournament, player: MatchPlayer) async throws {
-        guard tournament.status() == .open else {
-            throw tournament.status() == .comingSoon ? TournamentError.comingSoon : TournamentError.alreadyStarted
+        switch tournament.status() {
+        case .open, .started:
+            break
+        case .comingSoon:
+            throw TournamentError.comingSoon
+        case .ended:
+            throw TournamentError.ended
         }
 
         let participant = TournamentParticipant(
@@ -101,6 +112,23 @@ class TournamentService {
 
         try await participantReference(tournamentID: tournament.id, playerID: player.id)
             .setData(data, merge: true)
+    }
+
+    func hasResult(tournamentID: String, playerID: String) async throws -> Bool {
+        try await tournaments.document(tournamentID)
+            .collection(resultsCollection).document(playerID)
+            .getDocument()
+            .exists
+    }
+
+    /// Placement a score would get among the results saved so far (1 = best).
+    func placement(for score: Int, tournamentID: String, excluding playerID: String) async throws -> Int {
+        let snapshot = try await tournaments.document(tournamentID)
+            .collection(resultsCollection)
+            .whereField("score", isGreaterThan: score)
+            .getDocuments()
+        let better = snapshot.documents.filter { $0.documentID != playerID }.count
+        return better + 1
     }
 
     func unregister(tournamentID: String, playerID: String) async throws {
