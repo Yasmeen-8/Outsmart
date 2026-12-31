@@ -11,6 +11,7 @@ import UserNotifications
 
 class NotificationService {
     private let db = Firestore.firestore()
+    static let adminID = "yfgEKrwjVBcL5BK0TVyGktmwXMY2"
     
     // Prepare a notification to be saved in a transaction
     func prepareNotification(recipientID: String, senderID: String? = nil, type: NotificationType, title: String, message: String, relatedID: String? = nil) throws -> (reference: DocumentReference, data: [String: Any]) {
@@ -88,5 +89,23 @@ class NotificationService {
         let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
 
         try await UNUserNotificationCenter.current().add(request)
+    }
+    
+    // Retrieve the player's notification preferences
+    func getPreferences(userID: String) async throws -> NotificationPreferences {
+        let document = try await db.collection("notificationPreferences").document(userID).getDocument()
+
+        guard document.exists else {
+            return NotificationPreferences()
+        }
+
+        return try document.data(as: NotificationPreferences.self)
+    }
+    
+    // Save the player's notification preferences
+    func savePreferences(userID: String, preferences: NotificationPreferences) async throws {
+        let data = try Firestore.Encoder().encode(preferences)
+
+        try await db.collection("notificationPreferences").document(userID).setData(data, merge: true)
     }
 }

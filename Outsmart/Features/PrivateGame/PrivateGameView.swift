@@ -26,16 +26,11 @@ struct PrivateGameView: View {
                 theme.background
                     .ignoresSafeArea()
 
-                if let game = viewModel.game {
-                    if game.status == .started {
-
-                        // Play a game (Yasmeen): to connect, create the lobby with
-                        // PlayService.createLobby(isPrivate: true) and show
-                        // GameSessionView(privateLobby:quiz:) here
-                        Text("Starting game...")
-                    } else {
-                        PrivateLobbyView(viewModel: viewModel)
-                    }
+                if let startedLobby = viewModel.startedLobby {
+                    // The host pressed start: play the real quiz
+                    GameSessionView(privateLobby: startedLobby, quiz: nil)
+                } else if viewModel.lobby != nil {
+                    PrivateLobbyView(viewModel: viewModel)
                 } else {
                     PrivateGameMenu(viewModel: viewModel)
                 }
@@ -58,14 +53,20 @@ struct PrivateGameView: View {
                     }
                 }
             }
+            // The quiz has its own quit button
+            .toolbar(viewModel.startedLobby == nil ? .visible : .hidden, for: .navigationBar)
             .alert("Game closed", isPresented: $viewModel.gameWasClosed) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text("The host closed this game.")
             }
         }
+        .environment(\.closePlayFlow, { dismiss() })
         .tint(theme.text)
         .hideCustomTabBar()
+        .task {
+            await viewModel.loadQuizzes()
+        }
         .onDisappear {
             viewModel.stopListening()
         }
@@ -79,7 +80,7 @@ struct PrivateGameMenu: View {
 
     let viewModel: PrivateGameViewModel
 
-    @State private var quizTitle = ""
+    @State private var selectedQuizID: String? = nil
     @State private var maxPlayers = 6
     @State private var joinCode = ""
 
@@ -110,7 +111,22 @@ struct PrivateGameMenu: View {
                         .fontWeight(.bold)
                         .foregroundStyle(theme.bodyText)
 
-                    CustomTextField(title: "Quiz", placeholder: "Enter quiz name", text: $quizTitle)
+                    HStack {
+                        Text("Quiz")
+                            .font(.system(size: 18))
+                            .foregroundStyle(theme.text)
+
+                        Spacer()
+
+                        Picker("Quiz", selection: $selectedQuizID) {
+                            Text("Choose a quiz").tag(String?.none)
+
+                            ForEach(viewModel.quizzes) { quiz in
+                                Text(quiz.title).tag(String?.some(quiz.id))
+                            }
+                        }
+                        .pickerStyle(.menu)
+                    }
 
                     Stepper("Max players: \(maxPlayers)", value: $maxPlayers, in: 2...10)
                         .font(.system(size: 18))
@@ -118,7 +134,7 @@ struct PrivateGameMenu: View {
 
                     CustomButton(title: "CREATE GAME") {
                         Task {
-                            await viewModel.createGame(host: auth.player, quizTitle: quizTitle, maxPlayers: maxPlayers)
+                            await viewModel.createGame(host: auth.player, quizID: selectedQuizID, maxPlayers: maxPlayers)
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -195,7 +211,8 @@ struct PrivateLobbyView: View {
     ]
 
     var body: some View {
-        if let game = viewModel.game {
+        if let game = viewModel.lobby {
+            let players = game.players.values.sorted { $0.joinedAt < $1.joinedAt }
             let isHost = game.hostID == auth.player?.id
 
             VStack(spacing: 20) {
@@ -215,13 +232,13 @@ struct PrivateLobbyView: View {
                         .font(.system(size: 16))
                         .foregroundStyle(theme.secondaryText)
 
-                    Text(game.code)
+                    Text(game.joinCode ?? "")
                         .font(.system(size: 44, weight: .bold, design: .monospaced))
                         .kerning(6)
                         .foregroundStyle(theme.text)
 
                     Button {
-                        UIPasteboard.general.string = game.code
+                        UIPasteboard.general.string = game.joinCode
                     } label: {
                         Label("Copy code", systemImage: "doc.on.doc")
                             .font(.system(size: 15))
@@ -242,7 +259,7 @@ struct PrivateLobbyView: View {
 
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: 18) {
-                        ForEach(game.players) { player in
+                        ForEach(players) { player in
                             VStack(spacing: 6) {
                                 Image(player.profileImage)
                                     .resizable()

@@ -40,8 +40,7 @@ struct LeaderboardView: View {
                 LeaderboardContent(entries: Array(viewModel.entries.prefix(5)), currentUserID: auth.userID ?? "")
             }
         }
-        .frame(maxWidth: 600)
-        .frame(maxWidth: .infinity)
+        .adaptiveContent(maxWidth: AdaptiveLayout.wideContentMaxWidth)
         .task(id: auth.userID) {
             guard let userID = auth.userID else { return }
             await viewModel.loadLeaderboard(userID: userID)

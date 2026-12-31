@@ -22,6 +22,10 @@ struct AdminHome: View {
     @State private var showLogoutPopup = false
     
     @State private var showReportsPage = false
+    
+    //notifications
+    @State private var showNotifications = false
+    @State private var selectedAdminNotification: Notification?
 
 
     // Creates a statistics card with temporary values
@@ -154,13 +158,14 @@ struct AdminHome: View {
 
                     // Notification button
 
-                    NavigationLink {
-                        NotificationsView(notificationViewModel: notificationViewModel)
+                    Button {
+                        showNotifications = true
                     } label: {
                         Image(systemName: "bell.fill")
                             .font(.system(size: 30))
                             .foregroundStyle(AppColors.darkRed)
                     }
+                    .buttonStyle(.plain)
                 }
                 .padding(.top, 30)
 
@@ -230,6 +235,7 @@ struct AdminHome: View {
                         .frame(width: 180, height: 50)
                         .background(AppColors.darkRed)
                         .clipShape(Capsule())
+                    
                 }
                 .padding(.top, 5)
                 .padding(.bottom, 15)
@@ -266,6 +272,18 @@ struct AdminHome: View {
 
         .navigationDestination(isPresented: $showUsersPage) {
             AdminUsers()
+        }
+        
+        .navigationDestination(isPresented: $showNotifications) {
+            NotificationsView(notificationViewModel: notificationViewModel, selectedNotification: $selectedAdminNotification)
+        }
+        .onChange(of: notificationViewModel.selectedNotification?.id, initial: true) { _, _ in
+            guard let banner = notificationViewModel.selectedNotification,
+                  case .notification(let notification) = banner,
+                  notification.recipientID == auth.userID else { return }
+            selectedAdminNotification = notification
+            showNotifications = true
+            notificationViewModel.selectedNotification = nil
         }
 
         // Logout confirmation popup

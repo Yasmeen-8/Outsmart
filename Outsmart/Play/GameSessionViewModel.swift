@@ -515,14 +515,18 @@ final class GameSessionViewModel {
         let record = GameRecord(
             quizTitle: quiz.title,
             category: quiz.category,
-            mode: mode.historyMode,
+            mode: lobby?.isPrivate == true ? .privateGame : mode.historyMode,
             score: score,
             correctAnswers: correctCount,
             totalQuestions: totalQuestions,
             placement: placement,
             playerCount: lobby?.players.count ?? 1
         )
-        try? await historyService.saveGame(record, userID: me.id)
+        do {
+            try await historyService.saveGame(record, userID: me.id)
+        } catch {
+            print("❌ History could not be saved: \(error)")
+        }
 
         if let lobby {
             try? await service.finishLobby(id: lobby.id)

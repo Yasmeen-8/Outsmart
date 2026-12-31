@@ -8,6 +8,7 @@
 
 import Foundation
 import FirebaseFirestore
+import FirebaseAuth
 
 // Errors the play system can show to the player
 nonisolated enum PlayError: LocalizedError {
@@ -31,6 +32,7 @@ nonisolated enum PlayError: LocalizedError {
 class PlayService {
 
     private let db = Firestore.firestore()
+    private let notificationService = NotificationService()
 
     // Firestore collection names (kept in one place so they are easy to change)
     private let quizzesCollection = "quizzes"
@@ -113,12 +115,34 @@ class PlayService {
 
     // MARK: - Category Suggestions
 
-    // Saves a player's category idea for the admins to review
+    // Saves a category suggestion and notifies the admin
     func suggestCategory(title: String, username: String) async throws {
-        try await db.collection(suggestionsCollection).document().setData([
+        guard let userID = Auth.auth().currentUser?.uid else {
+            throw PlayError.notLoggedIn
+        }
+
+        let reference = db.collection(suggestionsCollection).document()
+
+        let notification = try notificationService.prepareNotification(
+            recipientID: NotificationService.adminID,
+            senderID: userID,
+            type: .categorySuggestion,
+            title: "New Category Suggestion",
+            message: "A player suggested a new category.",
+            relatedID: reference.documentID
+        )
+
+        let batch = db.batch()
+
+        batch.setData([
             "title": title,
-            "username": username
-        ])
+            "username": username,
+            "playerID": userID
+        ], forDocument: reference)
+
+        batch.setData(notification.data, forDocument: notification.reference)
+
+        try await batch.commit()
     }
     /*
      HOW IT WORKS:

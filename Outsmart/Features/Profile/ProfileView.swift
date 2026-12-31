@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ProfileView: View {
+    
     @Environment(AuthViewModel.self) private var auth
     @Environment(ThemeViewModel.self) private var themeViewModel
 
@@ -16,7 +17,9 @@ struct ProfileView: View {
                 theme.background
                     .ignoresSafeArea()
 
-                VStack(spacing: 13) {
+                ScrollView {
+
+                    VStack(spacing: 13) {
                     // Settings Icon
                     NavigationLink {
                         SettingsView()
@@ -86,24 +89,31 @@ struct ProfileView: View {
                                 .scaleEffect(x: 1, y: 2)
                         }
 
-                        // Badges FIX 
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Badges")
-                                .font(.system(size: 25))
-                                .fontWeight(.bold)
-                                .foregroundStyle(theme.text)
+                        // Unlocked badges
+                        let badges = Achievement.all.filter {
+                            player.achievements.contains($0.id)
+                        }
 
-                            HStack(spacing: 30) {
-                                Image(systemName: "medal.fill")
-                                Image(systemName: "medal.fill")
-                                Image(systemName: "medal.fill")
+                        if !badges.isEmpty {
+
+                            VStack(alignment: .leading, spacing: 12) {
+
+                                Text("Badges")
+                                    .font(.system(size: 25))
+                                    .fontWeight(.bold)
+                                    .foregroundStyle(theme.text)
+
+                                ScrollView(.horizontal, showsIndicators: false) {
+
+                                    HStack(spacing: 12) {
+
+                                        ForEach(badges) { achievement in
+                                            AchievementBadge(achievement: achievement)
+                                        }
+                                    }
+                                    .padding(.vertical, 5)
+                                }
                             }
-                            .font(.system(size: 40))
-                            .foregroundStyle(theme.secondaryText)
-                            .frame(maxWidth: .infinity)
-                            .padding(18)
-                            .background(theme == .light ? Color.white.opacity(0.5) : theme.surface)
-                            .cornerRadius(15)
                         }
 
                         VStack(spacing: 5) {
@@ -131,12 +141,13 @@ struct ProfileView: View {
                         }
                     }
                 }
-                .frame(maxWidth: 450)
-                .padding(.horizontal, 25)
+                .adaptiveContent()
                 .padding(.top, -10)
-                .frame(maxHeight: .infinity, alignment: .top)
+                .padding(.bottom, 80)
             }
-            .overlay(alignment: .top) {
+            .scrollIndicators(.hidden)
+        }
+        .overlay(alignment: .top) {
                 if showSuccessToast {
                     CustomToast(message: "Profile updated successfully!")
                         .padding(.top, 10)
